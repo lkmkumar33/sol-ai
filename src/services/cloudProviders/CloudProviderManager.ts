@@ -45,7 +45,12 @@ const LEGACY_BUILTIN_IDS = new Set([
   'openrouter',
 ]);
 
-const normaliseBaseUrl = (value: string) => value.trim().replace(/\/+$/, '');
+// People often paste the full request URL; the path is added when sending.
+const normaliseBaseUrl = (value: string) =>
+  value
+    .trim()
+    .replace(/\/+$/, '')
+    .replace(/\/(chat\/completions|messages)$/i, '');
 export const isLocalUrl = (value: string) =>
   /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|\[::1\])(:\d+)?(\/|$)/i.test(
     value,
@@ -297,6 +302,79 @@ class CloudProviderManager {
         message: error instanceof Error ? error.message : 'Model test failed.',
       };
       return health;
+    }
+  }
+
+  /**
+   * Checks the details typed in the form, before saving, by reading the
+   * provider's model list. Returns the model IDs it reports.
+   */
+  async listModels(draft: CloudProviderDraft): Promise<string[]> {
+    await this.load();
+    const baseUrl = normaliseBaseUrl(draft.baseUrl);
+    if (!/^https:\/\/[^\s/]+/i.test(baseUrl) && !isLocalUrl(baseUrl)) {
+      throw new Error(
+        'Enter a Base URL starting with https:// (http:// only for a server on this phone).',
+      );
+    }
+    let key = draft.apiKey?.trim();
+    const saved = this.configs.find(c => c.id === draft.id);
+    // A saved key is only ever sent to the address it was saved for.
+    if (!key && saved && saved.baseUrl === baseUrl) {
+      key = await this.getApiKey(saved.id);
+    }
+    const headers: Record<string, string> = {...draft.headers};
+    let url = `${baseUrl}/models`;
+    if (draft.kind === 'anthropic') {
+      headers['anthropic-version'] = '2023-06-01';
+      if (key) {
+        headers['x-api-key'] = key;
+      }
+      url += '?limit=1000';
+    } else if (draft.kind === 'gemini') {
+      if (key) {
+        headers['x-goog-api-key'] = key;
+      }
+      url += '?pageSize=1000';
+    } else if (key) {
+      headers.Authorization = `Bearer ${key}`;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(url, {headers, signal: controller.signal});
+      if (!response.ok) {
+        const hint =
+          response.status === 401 || response.status === 403
+            ? 'Check the API key.'
+            : response.status === 404
+              ? 'Check the Base URL and API format.'
+              : 'Try again later.';
+        throw new Error(`HTTP ${response.status}. ${hint}`);
+      }
+      const data: any = await safeJson(response);
+      const entries: any[] =
+        draft.kind === 'gemini'
+          ? (data.models ?? []).filter(
+              (m: any) =>
+                !m.supportedGenerationMethods ||
+                m.supportedGenerationMethods.includes('generateContent'),
+            )
+          : (data.data ?? []);
+      const ids = entries
+        .map(m => String(m.id ?? m.name ?? '').replace(/^models\//, ''))
+        .filter(Boolean);
+      if (!ids.length) {
+        throw new Error('Connected, but no models were listed.');
+      }
+      return [...new Set(ids)].sort();
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error('No reply after 20 seconds.');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
     }
   }
 

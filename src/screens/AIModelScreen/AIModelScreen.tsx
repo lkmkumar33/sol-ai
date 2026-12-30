@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {KeyboardAwareScrollView} from 'react-native-keyboard-controller';
 import {useTheme} from '../../hooks';
 import {CosmicScreenHeader} from '../../components/CosmicScreenHeader';
 import {CloudProvidersSettings} from '../../components/CloudProvidersSettings';
@@ -13,8 +14,8 @@ export const AIModelScreen: React.FC = () => {
   const [mode, setMode] = useState<ModelMode>('local');
   const styles = createStyles(theme);
 
-  return (
-    <View style={styles.root}>
+  const header = (
+    <>
       <CosmicScreenHeader
         eyebrow="MODEL CONTROL"
         title="AI Model"
@@ -38,9 +39,30 @@ export const AIModelScreen: React.FC = () => {
           );
         })}
       </View>
-      <View style={styles.content}>
-        {mode === 'local' ? <ModelsScreen /> : <CloudProvidersSettings />}
-      </View>
+    </>
+  );
+
+  // The cloud form is taller than the screen, so the header scrolls with it.
+  // ModelsScreen has its own list, which must not sit inside a ScrollView.
+  return (
+    <View style={styles.root}>
+      {mode === 'local' ? (
+        <>
+          {header}
+          <View style={styles.content}>
+            <ModelsScreen />
+          </View>
+        </>
+      ) : (
+        <KeyboardAwareScrollView
+          testID="cloud-scroll"
+          bottomOffset={24}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.cloudContent}>
+          {header}
+          <CloudProvidersSettings />
+        </KeyboardAwareScrollView>
+      )}
     </View>
   );
 };
@@ -73,4 +95,5 @@ const createStyles = (theme: ReturnType<typeof useTheme>) =>
     },
     activeTabText: {color: theme.colors.onPrimary},
     content: {flex: 1},
+    cloudContent: {paddingBottom: 32},
   });
