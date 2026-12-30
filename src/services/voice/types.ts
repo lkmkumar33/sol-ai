@@ -47,5 +47,11 @@ export interface VoiceEngine {
     utterance: Uint8Array,
     port: VoiceTurnPort,
     on: VoiceTurnEvents,
+    /** Text already decoded from this same speech, or null to decode again. */
+    draft?: Promise<string | null>,
   ): VoiceTurn;
+  /** Words heard so far, for live captions. Empty when nothing was decoded. */
+  draft?(pcm: Uint8Array): Promise<string>;
+  /** Stops a caption decode whose text will not be used. */
+  cancelDraft?(): void;
 }

@@ -1,18 +1,42 @@
-export const mockPurchaseStore = {
-  plusUnlocked: false,
-  plusPending: false,
-  plusFlow: 'idle' as 'idle' | 'paying' | 'pending',
-  plusChecked: true,
-  plusProductsLoading: false,
-  availability: 'ready' as 'initializing' | 'ready' | 'unavailable',
-  showsLicenseNotice: false,
-  isRestoring: false,
-  plusProducts: [] as Array<{productId: string; displayPrice?: string}>,
-  products: new Map<string, {productId: string; displayPrice?: string}>(),
-  retryPlusProducts: jest.fn(),
-  syncProducts: jest.fn(),
-  buyPlus: jest.fn(),
-  restore: jest.fn(),
+import {makeAutoObservable} from 'mobx';
+
+import {PLUS_PRODUCT_IDS} from '../../src/services/plus/catalog';
+
+type Product = {productId: string; displayPrice?: string};
+
+class MockPurchaseStore {
+  plusUnlocked = false;
+  plusPending = false;
+  plusFlow: 'idle' | 'paying' | 'pending' = 'idle';
+  plusChecked = true;
+  plusProductsLoading = false;
+  availability: 'initializing' | 'ready' | 'unavailable' = 'ready';
+  showsLicenseNotice = false;
+  isRestoring = false;
+  products = new Map<string, Product>();
+
+  retryPlusProducts = jest.fn();
+  syncProducts = jest.fn();
+  buyPlus = jest.fn();
+  restore = jest.fn();
+
+  // Observable, so screens re-render when a test changes the purchase state.
+  constructor() {
+    makeAutoObservable(this, {
+      retryPlusProducts: false,
+      syncProducts: false,
+      buyPlus: false,
+      restore: false,
+    });
+  }
+
+  get plusProducts(): Product[] {
+    return PLUS_PRODUCT_IDS.flatMap(id => {
+      const product = this.products.get(id);
+      return product ? [product] : [];
+    });
+  }
+
   reset() {
     this.plusUnlocked = false;
     this.plusPending = false;
@@ -22,11 +46,12 @@ export const mockPurchaseStore = {
     this.availability = 'ready';
     this.showsLicenseNotice = false;
     this.isRestoring = false;
-    this.plusProducts = [];
     this.products.clear();
     this.retryPlusProducts.mockReset();
     this.syncProducts.mockReset();
-    this.buyPlus.mockReset();
-    this.restore.mockReset();
-  },
-};
+    this.buyPlus.mockReset().mockResolvedValue('purchased');
+    this.restore.mockReset().mockResolvedValue({queryOk: true});
+  }
+}
+
+export const mockPurchaseStore = new MockPurchaseStore();

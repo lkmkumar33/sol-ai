@@ -161,7 +161,7 @@ describe('arguments', () => {
 });
 
 describe('the marker', () => {
-  it('is the literal gate.ts exports when gated', () => {
+  it('is never exported by the ungated gate.ts', () => {
     const gate = fs.readFileSync(
       path.join(__dirname, '..', '..', 'src', 'services', 'plus', 'gate.ts'),
       'utf-8',
@@ -169,6 +169,7 @@ describe('the marker', () => {
     expect(fs.readFileSync(SCRIPT, 'utf-8')).toMatch(
       new RegExp(`^MARKER=${MARKER}$`, 'm'),
     );
-    expect(gate).toContain(`? '${MARKER}'`);
+    expect(gate).not.toContain(MARKER);
+    expect(gate).toContain('PLUS_STORE_GATE_MARKER = null');
   });
 });

@@ -28,6 +28,17 @@ class MockVoiceModeStore {
   unlockOverride: boolean | null = null;
   userVoiceModeOverride: boolean | null = null;
   micLevel = 0;
+  partialText = '';
+  userTurn = 'idle';
+  interrupted = false;
+  phoneHot = false;
+  setPhoneHot: jest.Mock;
+  // 'fast' keeps the 600 ms pause the older tests are written for.
+  pauseMode: 'fast' | 'normal' | 'patient' | 'long' = 'fast';
+  setPartialText: jest.Mock;
+  setUserTurn: jest.Mock;
+  setInterrupted: jest.Mock;
+  setPauseMode: jest.Mock;
   openedAt = 0;
 
   setMicLevel: jest.Mock;
@@ -43,6 +54,11 @@ class MockVoiceModeStore {
       setPhase: false,
       setMicMuted: false,
       setMicLevel: false,
+      setPartialText: false,
+      setUserTurn: false,
+      setInterrupted: false,
+      setPauseMode: false,
+      setPhoneHot: false,
       setLastError: false,
       setPresentation: false,
       setUnlockOverride: false,
@@ -68,6 +84,31 @@ class MockVoiceModeStore {
     this.setMicMuted = jest.fn((muted: boolean) => {
       runInAction(() => {
         this.micMuted = muted;
+      });
+    });
+    this.setPartialText = jest.fn((text: string) => {
+      runInAction(() => {
+        this.partialText = text;
+      });
+    });
+    this.setUserTurn = jest.fn((turn: string) => {
+      runInAction(() => {
+        this.userTurn = turn;
+      });
+    });
+    this.setInterrupted = jest.fn((value: boolean) => {
+      runInAction(() => {
+        this.interrupted = value;
+      });
+    });
+    this.setPhoneHot = jest.fn((hot: boolean) => {
+      runInAction(() => {
+        this.phoneHot = hot;
+      });
+    });
+    this.setPauseMode = jest.fn(mode => {
+      runInAction(() => {
+        this.pauseMode = mode;
       });
     });
     this.setMicLevel = jest.fn((level: number) => {
@@ -121,6 +162,11 @@ class MockVoiceModeStore {
       this.unlockOverride = null;
       this.userVoiceModeOverride = null;
       this.micLevel = 0;
+      this.partialText = '';
+      this.userTurn = 'idle';
+      this.interrupted = false;
+      this.phoneHot = false;
+      this.pauseMode = 'fast';
       this.openedAt = 0;
     });
   }

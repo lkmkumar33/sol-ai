@@ -31,6 +31,48 @@ export const VOICE_FIRST_CHUNK_MAX_WORDS: Readonly<Record<Tier, number>> = {
 /** Silence after speech that ends an utterance (ms). */
 export const VOICE_ENDPOINT_HANG_MS = 600;
 
+/** How long a silence must last before Sol answers (ms), by user choice. */
+export const VOICE_PAUSE_MS = {
+  fast: VOICE_ENDPOINT_HANG_MS,
+  normal: 900,
+  patient: 2500,
+  long: 5000,
+} as const;
+
+/** Extra wait when the words so far end on a joining word (ms). */
+export const VOICE_UNFINISHED_EXTRA_MS = 1500;
+
+/** Words that show a sentence isn't over yet. */
+export const VOICE_JOINING_WORDS: ReadonlySet<string> = new Set(
+  'and but or because so then aur lekin magar kyunki ki toh phir matlab और लेकिन मगर क्योंकि कि तो फिर'.split(
+    ' ',
+  ),
+);
+
+/** Longest voice turn; Whisper decodes long audio in windows (ms). */
+export const VOICE_MAX_UTTERANCE_MS = 90_000;
+
+/** Live captions stop re-decoding past this much audio (ms). */
+export const VOICE_DRAFT_MAX_MS = 30_000;
+
+/** A chunk quieter than this is silence; anything louder may hold words. */
+export const VOICE_SILENCE_RMS = 0.003;
+
+export type VoicePauseMode = keyof typeof VOICE_PAUSE_MS;
+
+/** Silence inside an utterance that counts as "paused", not finished (ms). */
+export const VOICE_PAUSED_MS = 300;
+
+/** Once speaking, a quieter chunk still counts as speech (hysteresis). */
+export const VOICE_SUSTAIN_RATIO = 0.6;
+
+/** Speech probability that starts speech, and the lower one that keeps it. */
+export const VOICE_MODEL_START = 0.5;
+export const VOICE_MODEL_SUSTAIN = 0.35;
+
+/** Shortest gap between two live-caption decodes (ms). */
+export const VOICE_DRAFT_INTERVAL_MS = 700;
+
 /**
  * Wait after stopping the mic before starting it again (ms): three 50 ms
  * chunks. On Android the recorder's read thread releases the shared

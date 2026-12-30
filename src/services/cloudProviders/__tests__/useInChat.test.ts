@@ -1,6 +1,7 @@
 import {modelStore, serverStore} from '../../../store';
 import {cloudProviderManager} from '../CloudProviderManager';
-import {chatServerUrl, connectProviderToChat} from '../useInChat';
+import {chatServerUrlFor} from '../chatUrl';
+import {connectProviderToChat} from '../useInChat';
 
 const openai = {
   id: 'openai',
@@ -13,9 +14,14 @@ const openai = {
 };
 
 describe('connectProviderToChat', () => {
-  it('drops the trailing /v1 and rejects Gemini', () => {
-    expect(chatServerUrl(openai)).toBe('https://api.openai.com');
-    expect(chatServerUrl({...openai, kind: 'gemini'})).toBeUndefined();
+  it('drops the trailing /v1 but keeps the Gemini address', () => {
+    expect(chatServerUrlFor(openai)).toBe('https://api.openai.com');
+    expect(
+      chatServerUrlFor({
+        kind: 'gemini',
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/',
+      }),
+    ).toBe('https://generativelanguage.googleapis.com/v1beta');
   });
 
   it('asks for a key before connecting', async () => {

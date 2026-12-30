@@ -20,6 +20,7 @@ import {
   LocalCompletionEngine,
   OpenAICompletionEngine,
 } from '../api/completionEngines';
+import {routeIfConnection} from '../services/cloudProviders/routedEngine';
 
 import {uiStore, hfStore} from '.';
 import {serverStore} from './ServerStore';
@@ -2940,13 +2941,21 @@ class ModelStore {
       serverType,
     };
 
+    const remoteEngine = hasRouter
+      ? new OpenAICompletionEngine(endpoint, {
+          ensureReady: (signal, options) =>
+            routerStore.ensureReady(binding, signal, options),
+        })
+      : new OpenAICompletionEngine(endpoint);
+    // Replies from a saved API connection go through its router.
+    const engine = await routeIfConnection(remoteEngine, {
+      serverName: server.name,
+      serverUrl: server.url,
+      modelId: binding.remoteModelId,
+    });
+
     runInAction(() => {
-      this.engine = hasRouter
-        ? new OpenAICompletionEngine(endpoint, {
-            ensureReady: (signal, options) =>
-              routerStore.ensureReady(binding, signal, options),
-          })
-        : new OpenAICompletionEngine(endpoint);
+      this.engine = engine;
       this.activeRemoteBinding = binding;
       this.setActiveModel(model.id);
       // Do NOT set lastUsedModelId for remote models -- server may be offline on next launch

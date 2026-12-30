@@ -21,7 +21,7 @@ export const VideoStudioEmptyPlaceholder = observer(
       <View
         style={[styles.container, {paddingBottom: bottomComponentHeight + 20}]}>
         <Image
-          source={require('../../assets/solai-dark-v2.png')}
+          source={require('../../assets/sol-logo.png')}
           style={styles.logo}
           resizeMode="contain"
         />

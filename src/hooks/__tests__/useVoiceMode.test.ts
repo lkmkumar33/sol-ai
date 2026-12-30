@@ -93,6 +93,7 @@ type FakeTurn = {
 function makeEngine() {
   const turns: FakeTurn[] = [];
   const engine = {
+    draft: undefined as undefined | jest.Mock,
     id: 'cascade' as const,
     prepare: jest.fn().mockResolvedValue(undefined),
     release: jest.fn().mockResolvedValue(undefined),
@@ -1298,7 +1299,7 @@ describe('useVoiceMode', () => {
   });
 
   describe('a turn', () => {
-    it('endpoints after speech and a pause, with the mic stopped until the turn ends', async () => {
+    it('endpoints after speech and a pause, with the mic open until the words are ready', async () => {
       const {enter, engine, turns} = renderVoiceMode();
       await enter();
 
@@ -1306,11 +1307,12 @@ describe('useVoiceMode', () => {
       speak(600, SILENT);
 
       expect(voiceModeStore.phase).toBe('transcribing');
-      expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
+      expect(AudioRecord.stop).not.toHaveBeenCalled();
       expect(engine.runTurn).toHaveBeenCalledTimes(1);
       expect(turns[0].utterance.length).toBeGreaterThan(0);
 
       act(() => turns[0].on.transcribed('hi'));
+      expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
       expect(voiceModeStore.phase).toBe('thinking');
       act(() => turns[0].on.speechStarted());
       expect(voiceModeStore.phase).toBe('speaking');
@@ -1326,10 +1328,10 @@ describe('useVoiceMode', () => {
     });
 
     it('after an empty turn, starts the mic again only once the old one has settled', async () => {
-      const {enter, turns} = renderVoiceMode();
+      const {enter, turns, hook} = renderVoiceMode();
       await enter();
       speak(500);
-      speak(600, SILENT);
+      act(() => hook.result.current.tapCloud());
       expect(AudioRecord.init).toHaveBeenCalledTimes(1);
 
       turns[0].finish('empty');
@@ -1408,6 +1410,7 @@ describe('useVoiceMode', () => {
       act(() => turns[0].on.transcribed('first question'));
       act(() => turns[0].on.speechStarted());
       await flush();
+      await settleMic();
 
       expect(fullDuplex.startFullDuplexCapture).toHaveBeenCalledTimes(1);
       expect(onPcm).toBeDefined();
@@ -2273,5 +2276,147 @@ describe('useVoiceMode', () => {
     expect(voiceModeStore.phase).toBe('listening');
     expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
     expect(AudioRecord.start).toHaveBeenCalledTimes(2);
+  });
+
+  describe('live captions, pauses and interruption', () => {
+    it('shows words while the user speaks and reuses them when done', async () => {
+      const {engine, enter} = renderVoiceMode();
+      engine.draft = jest.fn().mockResolvedValue('namaste sol');
+      await enter();
+      speak(500);
+      await flush();
+      expect(voiceModeStore.partialText).toBe('namaste sol');
+      expect(engine.runTurn).not.toHaveBeenCalled();
+      speak(600, SILENT);
+      await flush();
+      const draft = engine.runTurn.mock.calls[0] as unknown[];
+      await expect(draft[3]).resolves.toBe('namaste sol');
+    });
+
+    it('skips live words on a hot phone but still answers', async () => {
+      const {NativeModules} = require('react-native');
+      const original = NativeModules.VoiceCapture;
+      NativeModules.VoiceCapture = {thermalStatus: async () => 3};
+      const {engine, enter} = renderVoiceMode();
+      engine.draft = jest.fn().mockResolvedValue('words');
+      await enter();
+      speak(300);
+      await flush();
+      engine.draft.mockClear();
+      speak(500);
+      speak(600, SILENT);
+      await flush();
+      expect(engine.draft).not.toHaveBeenCalled();
+      expect(voiceModeStore.partialText).toBe('');
+      expect(engine.runTurn).toHaveBeenCalledTimes(1);
+      NativeModules.VoiceCapture = original;
+    });
+
+    it('never runs two caption decodes at once', async () => {
+      const {engine, enter} = renderVoiceMode();
+      let finish!: (text: string) => void;
+      engine.draft = jest.fn(
+        () => new Promise<string>(resolve => (finish = resolve)),
+      );
+      await enter();
+      speak(500);
+      speak(500);
+      expect(engine.draft).toHaveBeenCalledTimes(1);
+      speak(600, SILENT);
+      await flush();
+      // The caption covers less speech than was said, so it is not reused.
+      const draft = engine.runTurn.mock.calls[0] as unknown[];
+      finish('half a sent');
+      await expect(draft[3]).resolves.toBeNull();
+      expect(voiceModeStore.partialText).toBe('');
+    });
+
+    it('waits through a two second pause in "let me pause"', async () => {
+      const {engine, enter} = renderVoiceMode();
+      (voiceModeStore as any).pauseMode = 'patient';
+      await enter();
+      speak(500);
+      speak(2000, SILENT);
+      expect(engine.runTurn).not.toHaveBeenCalled();
+      expect(voiceModeStore.userTurn).toBe('paused');
+      speak(500, SILENT);
+      await flush();
+      expect(engine.runTurn).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets the user cut in while Sol is still thinking', async () => {
+      const fullDuplex = require('../../services/voice/fullDuplexCapture');
+      let onPcm!: (chunk: string) => void;
+      fullDuplex.startFullDuplexCapture.mockImplementation(
+        (_rate: number, _bytes: number, listener: (c: string) => void) => {
+          onPcm = listener;
+          return Promise.resolve(true);
+        },
+      );
+      const {turns, enter} = renderVoiceMode();
+      await enter();
+      speak(500);
+      speak(600, SILENT);
+      await flush();
+      await act(async () => turns[0]!.on.transcribed('hello'));
+      await settleMic();
+      await act(async () => {
+        for (let i = 0; i < 8; i++) {
+          onPcm(VOICED);
+        }
+      });
+      expect(turns[0]!.interrupt).toHaveBeenCalled();
+      expect(voiceModeStore.phase).toBe('listening');
+      expect(voiceModeStore.interrupted).toBe(true);
+    });
+
+    it('keeps quiet last words: never reuses text that misses them', async () => {
+      const soft = new Uint8Array(1600);
+      const view = new DataView(soft.buffer);
+      for (let i = 0; i < 800; i++) {
+        view.setInt16(i * 2, i % 2 ? 150 : -150, true);
+      }
+      const {engine, enter} = renderVoiceMode();
+      engine.draft = jest.fn(async (pcm: Uint8Array) => String(pcm.length));
+      await enter();
+      speak(500);
+      await flush();
+      speak(400, require('base64-js').fromByteArray(soft));
+      speak(600, SILENT);
+      await flush();
+      const call = engine.runTurn.mock.calls[0] as unknown[];
+      // 500 ms loud plus 400 ms quiet is 28,800 bytes. Either the reused text
+      // covers all of it, or nothing is reused and the audio is decoded again.
+      const reused = await call[3];
+      expect(reused == null || Number(reused) >= 28_800).toBe(true);
+    });
+
+    it('joins speech that goes on before the words are sent', async () => {
+      const {engine, enter, turns} = renderVoiceMode();
+      await enter();
+      speak(500);
+      speak(600, SILENT);
+      const first = turns[0]!.utterance.length;
+      speak(500);
+      expect(turns[0]!.interrupt).toHaveBeenCalled();
+      expect(voiceModeStore.phase).toBe('listening');
+      speak(600, SILENT);
+      await flush();
+      expect(engine.runTurn).toHaveBeenCalledTimes(2);
+      expect(turns[1]!.utterance.length).toBeGreaterThan(first);
+    });
+
+    it('waits longer after a joining word', async () => {
+      const {engine, enter} = renderVoiceMode();
+      engine.draft = jest.fn().mockResolvedValue('I went there and');
+      await enter();
+      speak(500);
+      await flush();
+      speak(1500, SILENT);
+      expect(engine.runTurn).not.toHaveBeenCalled();
+      speak(700, SILENT);
+      await flush();
+      expect(engine.runTurn).toHaveBeenCalledTimes(1);
+    });
   });
 });

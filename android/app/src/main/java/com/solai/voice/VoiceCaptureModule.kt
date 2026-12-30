@@ -1,10 +1,13 @@
 package com.solai.voice
 
+import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.os.Build
+import android.os.PowerManager
 import android.util.Base64
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
@@ -26,6 +29,17 @@ class VoiceCaptureModule(private val context: ReactApplicationContext) :
   @Volatile private var listenerCount = 0
 
   override fun getName() = "VoiceCapture"
+
+  /** PowerManager's thermal status; 0 below Android 10 or if unreadable. */
+  @ReactMethod
+  fun thermalStatus(promise: Promise) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+      promise.resolve(0)
+      return
+    }
+    val power = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    promise.resolve(power?.currentThermalStatus ?: 0)
+  }
 
   @ReactMethod
   fun addListener(eventName: String) { listenerCount++ }

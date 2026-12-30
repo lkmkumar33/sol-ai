@@ -51,9 +51,8 @@ import {
 import {
   ChatScreen,
   SolHomeScreen,
-  SolProvidersScreen,
+  AIModelScreen,
   SolKnowledgeScreen,
-  ModelsScreen,
   SettingsScreen,
   BenchmarkScreen,
   AboutScreen,
@@ -169,12 +168,10 @@ const App = observer(() => {
                           />
                           <Drawer.Screen
                             name={ROUTES.SOL_PROVIDERS}
-                            component={gestureHandlerRootHOC(
-                              SolProvidersScreen,
-                            )}
+                            component={gestureHandlerRootHOC(AIModelScreen)}
                             options={{
                               headerStyle: styles.headerWithoutDivider,
-                              title: 'AI Providers',
+                              title: 'AI Model',
                             }}
                           />
                           <Drawer.Screen
@@ -205,11 +202,11 @@ const App = observer(() => {
                           />
                           <Drawer.Screen
                             name={ROUTES.MODELS}
-                            component={gestureHandlerRootHOC(ModelsScreen)}
+                            component={gestureHandlerRootHOC(AIModelScreen)}
                             options={{
                               headerRight: () => <ModelsHeaderRight />,
                               headerStyle: styles.headerWithoutDivider,
-                              title: currentL10n.screenTitles.models,
+                              title: 'AI Model',
                             }}
                           />
                           <Drawer.Screen

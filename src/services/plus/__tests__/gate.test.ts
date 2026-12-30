@@ -1,4 +1,5 @@
 import {purchaseStore} from '../../../store';
+import {purchaseStore as shippedPurchaseStore} from '../../../store/PurchaseStore';
 import {
   dismissPlus,
   isPlusAvailable,
@@ -16,7 +17,9 @@ describe('Sol AI free feature access', () => {
   });
 
   it('keeps every Plus feature unlocked without a purchase', () => {
-    expect(purchaseStore.plusUnlocked).toBe(true);
+    // The shared test double says "not bought"; the gate must not care.
+    expect(purchaseStore.plusUnlocked).toBe(false);
+    expect(shippedPurchaseStore.plusUnlocked).toBe(true);
     expect(isPlusUnlocked()).toBe(true);
   });
 

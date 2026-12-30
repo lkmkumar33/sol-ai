@@ -115,7 +115,7 @@ describe('the Plus mode of each Android release artifact', () => {
   });
 
   it('keeps the iOS release ungated', () => {
-    expect(jobEnv(buildIos)).toMatch(/^\s*PLUS_STORE_GATE: 'true'$/m);
+    expect(jobEnv(buildIos)).toMatch(/^\s*PLUS_STORE_GATE: 'false'$/m);
   });
 });
 

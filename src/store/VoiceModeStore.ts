@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import {isPlusUnlocked, openPlus} from '../services/plus/gate';
 import {VoiceEntitlement, voiceModeDeviceSupported} from '../services/voice';
+import type {VoicePauseMode} from '../services/voice/constants';
 
 import {modelStore} from './ModelStore';
 
@@ -21,6 +22,8 @@ export type VoiceError = 'transcribe_failed' | 'reply_failed' | 'speech_failed';
 
 export type VoicePresentation = 'full' | 'bar';
 
+export type VoiceUserTurn = 'idle' | 'speaking' | 'paused';
+
 /**
  * State of the hands-free voice session in chat. `phase`, `micMuted` and
  * `lastError` are written only by `useVoiceMode`; the view and the bar
@@ -34,6 +37,15 @@ export class VoiceModeStore {
   /** How loudly the mic hears speech now, 0 to 1. */
   micLevel = 0;
   presentation: VoicePresentation = 'full';
+  /** Live caption of what the user is saying. */
+  partialText = '';
+  userTurn: VoiceUserTurn = 'idle';
+  /** True from a barge-in or tap until the user's next turn is sent. */
+  interrupted = false;
+  /** The phone is hot, so live captions are paused. */
+  phoneHot = false;
+  /** How long Sol waits in silence before answering. */
+  pauseMode: VoicePauseMode = 'normal';
   lastError: VoiceError | null = null;
   /** E2E builds only: forces the default entitlement either way. */
   unlockOverride: boolean | null = null;
@@ -45,8 +57,8 @@ export class VoiceModeStore {
     makePersistable(this, {
       name: 'VoiceModeStore',
       properties: __E2E__
-        ? ['userVoiceModeOverride', 'unlockOverride']
-        : ['userVoiceModeOverride'],
+        ? ['userVoiceModeOverride', 'unlockOverride', 'pauseMode']
+        : ['userVoiceModeOverride', 'pauseMode'],
       storage: AsyncStorage,
     });
   }
@@ -90,7 +102,35 @@ export class VoiceModeStore {
     if (phase === 'closed') {
       this.micMuted = false;
       this.presentation = 'full';
+      this.partialText = '';
+      this.userTurn = 'idle';
+      this.interrupted = false;
+      this.phoneHot = false;
     }
+  }
+
+  /** `useVoiceMode` only. */
+  setPartialText(text: string): void {
+    this.partialText = text;
+  }
+
+  /** `useVoiceMode` only. */
+  setUserTurn(turn: VoiceUserTurn): void {
+    this.userTurn = turn;
+  }
+
+  /** `useVoiceMode` only. */
+  setInterrupted(interrupted: boolean): void {
+    this.interrupted = interrupted;
+  }
+
+  /** `useVoiceMode` only. */
+  setPhoneHot(hot: boolean): void {
+    this.phoneHot = hot;
+  }
+
+  setPauseMode(mode: VoicePauseMode): void {
+    this.pauseMode = mode;
   }
 
   /** `useVoiceMode` only. */

@@ -36,6 +36,10 @@ import {
 
 import {PlusScreen} from '../PlusScreen';
 
+jest.mock('../../../services/plus/gate', () =>
+  require('../../../../jest/fixtures/gatedPlusGate').mockGatedPlusGate(),
+);
+
 jest.mock(
   '../../../assets/icons',
   () =>

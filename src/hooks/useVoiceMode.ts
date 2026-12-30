@@ -40,10 +40,20 @@ import type {
   VoiceEngine,
   VoiceMemoryFit,
   VoiceTurn,
+  VoiceTurnEvents,
   VoiceTurnOutcome,
   VoiceTurnPort,
 } from '../services/voice';
 import {CascadeVoiceEngine} from '../services/voice/cascadeEngine';
+import {
+  VOICE_DRAFT_INTERVAL_MS,
+  VOICE_DRAFT_MAX_MS,
+  VOICE_JOINING_WORDS,
+  VOICE_UNFINISHED_EXTRA_MS,
+  VOICE_PAUSE_MS,
+} from '../services/voice/constants';
+import {loadSileroVad, type SileroVad} from '../services/voice/sileroVad';
+import {getThermalStatus, THERMAL_HOT} from '../services/voice/thermal';
 import {
   asrStore,
   chatSessionStore,
@@ -71,6 +81,11 @@ export interface VoiceEntryActions {
 }
 
 const noop = () => {};
+
+/** How often the phone's heat is read while the user speaks (ms). */
+const HEAT_CHECK_MS = 5000;
+
+const DRAFT_MAX_BYTES = (VOICE_DRAFT_MAX_MS / 1000) * ASR_SAMPLE_RATE * 2;
 
 const FAILURES: Partial<Record<VoiceTurnOutcome, VoiceError>> = {
   transcribe_failed: 'transcribe_failed',
@@ -136,9 +151,23 @@ class VoiceModeController {
   private micRetried = false;
   private pausedByInterruption = false;
   private fullDuplexActive = false;
+  /** Bumped by stopCapture, so a mic still waiting to open stays closed. */
+  private captureEpoch = 0;
   private fullDuplexStarting: Promise<void> | null = null;
   private bargeInInterrupt: Promise<void> | null = null;
   private turnGeneration = 0;
+  private draftId = 0;
+  private draftBusy: Promise<string> | null = null;
+  private draftAt = 0;
+  private heatCheckedAt = 0;
+  private vad: SileroVad | null = null;
+  private lastDraft: {
+    voicedMs: number;
+    bytes: number;
+    text: Promise<string>;
+  } | null = null;
+  /** Speech handed to Whisper but not yet sent to the model. */
+  private unsent: {pcm: Uint8Array; voicedBytes: number} | null = null;
   private actions: VoiceEntryActions = {
     openModelPicker: noop,
     focusInput: noop,
@@ -296,6 +325,13 @@ class VoiceModeController {
     this.open = true;
     const session = ++this.session;
     startVoiceTrace();
+    this.heatCheckedAt = 0;
+    if (!this.vad) {
+      // Not awaited: until it loads, loudness alone decides.
+      void loadSileroVad().then(vad => {
+        this.vad = vad;
+      });
+    }
     ttsStore.setVoiceOutputActive(true, {
       holdFirstChunk: modelStore.activeModel?.origin !== ModelOrigin.REMOTE,
     });
@@ -381,7 +417,10 @@ class VoiceModeController {
       phase === 'speaking'
     ) {
       vtrace('interrupt', {src: 'tap', phase, turn: !!this.turn});
-      this.turn?.interrupt();
+      if (this.turn) {
+        voiceModeStore.setInterrupted(true);
+        this.turn.interrupt();
+      }
     }
   }
 
@@ -391,11 +430,12 @@ class VoiceModeController {
     this.pausedByInterruption = false;
     const phase = voiceModeStore.phase;
     if (muted) {
+      voiceModeStore.setPartialText('');
       this.stopCapture();
       return;
     }
     this.micRetried = false;
-    if (phase === 'speaking') {
+    if (phase === 'speaking' || phase === 'thinking') {
       this.startBargeInCapture(this.session);
     } else if (phase === 'listening') {
       this.startCapture(this.session);
@@ -551,7 +591,10 @@ class VoiceModeController {
         voiceModeStore.setMicLevel(
           nextMicLevel(voiceModeStore.micLevel ?? 0, pcm),
         );
-        if (this.endpointer.push(pcm) === 'endpoint') {
+        const result = this.hear(pcm);
+        if (voiceModeStore.phase === 'transcribing') {
+          this.continueIfSpeaking(session);
+        } else if (result === 'endpoint') {
           this.endUtterance(session, 'auto');
         }
       });
@@ -568,6 +611,92 @@ class VoiceModeController {
     }
   }
 
+  /** The chosen pause, longer when the sentence is clearly unfinished. */
+  private pauseMs(): number {
+    const chosen = VOICE_PAUSE_MS[voiceModeStore.pauseMode];
+    const last = (voiceModeStore.partialText ?? '')
+      .trim()
+      .split(/\s+/)
+      .pop()!
+      .replace(/[.,!?…।]+$/, '')
+      .toLowerCase();
+    return VOICE_JOINING_WORDS.has(last)
+      ? Math.min(chosen + VOICE_UNFINISHED_EXTRA_MS, VOICE_PAUSE_MS.long)
+      : chosen;
+  }
+
+  /** Feeds one mic chunk to the turn detector and the live caption. */
+  private hear(pcm: Uint8Array): 'none' | 'endpoint' {
+    this.endpointer.hangMs = this.pauseMs();
+    void this.vad?.push(pcm);
+    const result = this.endpointer.push(pcm, this.vad?.probability);
+    const speaking = this.endpointer.hasSpeech;
+    voiceModeStore.setUserTurn(
+      !speaking ? 'idle' : this.endpointer.isPaused ? 'paused' : 'speaking',
+    );
+    if (speaking && voiceModeStore.phase === 'listening') {
+      this.checkHeat();
+      if (!voiceModeStore.phoneHot) {
+        this.updateCaption();
+      }
+    }
+    return result;
+  }
+
+  /** Live captions are extra work, so a hot phone goes without them. */
+  private checkHeat(): void {
+    if (Date.now() - this.heatCheckedAt < HEAT_CHECK_MS) {
+      return;
+    }
+    this.heatCheckedAt = Date.now();
+    void getThermalStatus().then(status => {
+      const hot = status >= THERMAL_HOT;
+      voiceModeStore.setPhoneHot(hot);
+      if (hot) {
+        // A decode already running must not bring the words back.
+        this.draftId++;
+        voiceModeStore.setPartialText('');
+      }
+    });
+  }
+
+  /** One decode at a time, and only when there is new speech to show. */
+  private updateCaption(): void {
+    const voicedMs = this.endpointer.voicedMs;
+    if (
+      !this.engine.draft ||
+      this.endpointer.length > DRAFT_MAX_BYTES ||
+      this.draftBusy ||
+      this.lastDraft?.voicedMs === voicedMs ||
+      // New words may wait for the next slot; a pause is decoded at once.
+      (!this.endpointer.isPaused &&
+        Date.now() - this.draftAt < VOICE_DRAFT_INTERVAL_MS)
+    ) {
+      return;
+    }
+    const id = this.draftId;
+    this.draftAt = Date.now();
+    const text = this.engine.draft(this.endpointer.peek()).catch(() => '');
+    this.draftBusy = text;
+    this.lastDraft = {voicedMs, bytes: this.endpointer.length, text};
+    void text.then(words => {
+      if (this.draftBusy === text) {
+        this.draftBusy = null;
+      }
+      if (id === this.draftId && words) {
+        voiceModeStore.setPartialText(words);
+      }
+    });
+  }
+
+  /** Forget the caption of an utterance that is over or thrown away. */
+  private dropCaption(): void {
+    this.draftId++;
+    this.draftAt = 0;
+    this.lastDraft = null;
+    voiceModeStore.setUserTurn('idle');
+  }
+
   private clearMicWatchdog(): void {
     if (this.micWatchdog) {
       vtrace('mic.watch.clear');
@@ -577,8 +706,11 @@ class VoiceModeController {
   }
 
   private stopCapture(): void {
+    this.captureEpoch++;
     this.clearMicWatchdog();
     this.endpointer.reset();
+    this.vad?.reset();
+    this.dropCaption();
     if (this.fullDuplexActive || this.fullDuplexStarting) {
       this.fullDuplexActive = false;
       void this.fullDuplexStarting?.finally(() => stopFullDuplexCapture());
@@ -610,19 +742,25 @@ class VoiceModeController {
       return;
     }
     this.endpointer.reset();
-    const starting = startFullDuplexCapture(
-      ASR_SAMPLE_RATE,
-      ASR_CHUNK_BYTES,
-      chunk => this.onBargeInPcm(session, chunk),
-    )
+    this.vad?.reset();
+    const epoch = this.captureEpoch;
+    const starting = this.captureSettled
+      .then(() =>
+        epoch !== this.captureEpoch
+          ? false
+          : startFullDuplexCapture(ASR_SAMPLE_RATE, ASR_CHUNK_BYTES, chunk =>
+              this.onBargeInPcm(session, chunk),
+            ),
+      )
       .then(active => {
         if (!active) {
           vtrace('barge_in.unavailable');
           return;
         }
+        const {phase} = voiceModeStore;
         if (
           !this.isSessionOpen(session) ||
-          voiceModeStore.phase !== 'speaking'
+          (phase !== 'thinking' && phase !== 'speaking')
         ) {
           void stopFullDuplexCapture();
           return;
@@ -648,12 +786,40 @@ class VoiceModeController {
     }
     const pcm = toByteArray(chunk);
     voiceModeStore.setMicLevel(nextMicLevel(voiceModeStore.micLevel ?? 0, pcm));
-    const endpoint = this.endpointer.push(pcm);
-    if (voiceModeStore.phase === 'speaking' && this.endpointer.hasSpeech) {
+    const endpoint = this.hear(pcm);
+    const {phase} = voiceModeStore;
+    if (phase === 'transcribing') {
+      this.continueIfSpeaking(session);
+      return;
+    }
+    if (
+      (phase === 'thinking' || phase === 'speaking') &&
+      this.endpointer.hasSpeech
+    ) {
       this.interruptForBargeIn(session);
     }
     if (endpoint === 'endpoint') {
       void this.endUtterance(session, 'auto');
+    }
+  }
+
+  /** The user went on before the words were sent: one sentence, not two. */
+  private continueIfSpeaking(session: number): void {
+    const earlier = this.unsent;
+    if (session !== this.session || !earlier || !this.endpointer.hasSpeech) {
+      return;
+    }
+    this.unsent = null;
+    this.turnGeneration++;
+    const turn = this.turn;
+    this.turn = null;
+    vtrace('utt.continue');
+    this.endpointer.prepend(earlier.pcm, earlier.voicedBytes);
+    this.setPhase('listening', 'continued');
+    if (turn) {
+      this.bargeInInterrupt = turn.interrupt().catch(error => {
+        console.warn('[voiceMode] could not cancel transcription:', error);
+      });
     }
   }
 
@@ -665,6 +831,8 @@ class VoiceModeController {
     this.turn = null;
     this.turnGeneration++;
     vtrace('interrupt', {src: 'barge_in'});
+    voiceModeStore.setPartialText('');
+    voiceModeStore.setInterrupted(true);
     this.setPhase('listening', 'barge_in');
     this.bargeInInterrupt = interruptedTurn
       .interrupt()
@@ -687,10 +855,31 @@ class VoiceModeController {
     by: 'auto' | 'tap',
   ): Promise<void> {
     vtrace('utt.end', {by, voicedMs: this.endpointer.voicedMs});
+    // A caption decode of all the speech is the transcript already; an older
+    // one is only waited for, so two decodes never overlap.
+    // Reuse only if nothing but silence followed it, or quiet words are lost.
+    let draft: Promise<string | null> | undefined;
+    if (this.lastDraft && this.lastDraft.bytes >= this.endpointer.soundEnd) {
+      draft = this.lastDraft.text;
+    } else if (this.draftBusy) {
+      this.engine.cancelDraft?.();
+      draft = this.draftBusy.then(() => null);
+    }
+    const voicedBytes = this.endpointer.voicedLength;
     const utterance = this.endpointer.take();
-    this.stopCapture();
+    this.unsent = {pcm: utterance, voicedBytes};
+    // After a pause the mic stays open, in case the sentence goes on. A tap
+    // says the user is done.
+    if (by === 'tap') {
+      this.stopCapture();
+    } else {
+      this.dropCaption();
+    }
+    voiceModeStore.setInterrupted(false);
     this.setPhase('transcribing', by);
-    const current = () => session === this.session;
+    const generation = ++this.turnGeneration;
+    const current = () =>
+      session === this.session && generation === this.turnGeneration;
     const pendingInterrupt = this.bargeInInterrupt;
     this.bargeInInterrupt = null;
     if (pendingInterrupt) {
@@ -699,28 +888,44 @@ class VoiceModeController {
     if (!current()) {
       return;
     }
-    const turn = this.engine.runTurn(utterance, this.turnPort, {
-      transcribed: () => current() && this.setPhase('thinking', 'transcribed'),
+    const events: VoiceTurnEvents = {
+      transcribed: () => {
+        if (current()) {
+          this.unsent = null;
+          voiceModeStore.setPartialText('');
+          this.setPhase('thinking', 'transcribed');
+          if (this.listener) {
+            this.stopCapture();
+          } else {
+            this.endpointer.reset();
+          }
+          this.startBargeInCapture(session);
+        }
+      },
       speechStarted: () => {
         if (current()) {
           this.setPhase('speaking', 'speech_started');
           this.startBargeInCapture(session);
         }
       },
-    });
+    };
+    const turn = draft
+      ? this.engine.runTurn(utterance, this.turnPort, events, draft)
+      : this.engine.runTurn(utterance, this.turnPort, events);
     this.turn = turn;
-    const generation = ++this.turnGeneration;
     turn.done
       .catch((): VoiceTurnOutcome => 'reply_failed')
       .then(outcome => {
         vtrace('turn.done', {outcome, current: current()});
-        if (!current() || generation !== this.turnGeneration) {
+        if (!current()) {
           return;
         }
         this.turn = null;
+        this.unsent = null;
         if (this.fullDuplexActive || this.fullDuplexStarting) {
           this.stopCapture();
         }
+        voiceModeStore.setPartialText('');
         this.setPhase('listening', outcome);
         const error = FAILURES[outcome];
         if (error) {

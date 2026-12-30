@@ -52,9 +52,9 @@ describe('Endpointer', () => {
     expect(endpointer.hasSpeech).toBe(false);
   });
 
-  it('endpoints at the 25 s cap while speech goes on', () => {
+  it('keeps going past 25 s and ends at the 90 s cap', () => {
     const endpointer = new Endpointer();
-    const results = pushFor(endpointer, voiced, 25_000);
+    const results = pushFor(endpointer, voiced, 90_000);
 
     expect(results.indexOf('endpoint')).toBe(results.length - 1);
   });

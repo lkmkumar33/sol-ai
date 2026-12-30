@@ -83,8 +83,9 @@ describe('VoiceModeStore', () => {
     Platform.OS = platform;
   });
 
-  it('is locked by default', () => {
-    expect(voiceModeStore.isUnlocked).toBe(false);
+  it('is unlocked by default, with nothing bought', () => {
+    expect(mockPurchaseStore.plusUnlocked).toBe(false);
+    expect(voiceModeStore.isUnlocked).toBe(true);
   });
 
   it('the dev override unlocks the default source', () => {
@@ -102,7 +103,7 @@ describe('VoiceModeStore', () => {
     expect(source.openPaywall).toHaveBeenCalledWith({onUnlocked});
   });
 
-  it('unlocks with Plus', () => {
+  it('stays unlocked whatever the purchase state says', () => {
     runInAction(() => {
       mockPurchaseStore.plusUnlocked = true;
     });
@@ -110,16 +111,12 @@ describe('VoiceModeStore', () => {
     runInAction(() => {
       mockPurchaseStore.plusUnlocked = false;
     });
-    expect(voiceModeStore.isUnlocked).toBe(false);
+    expect(voiceModeStore.isUnlocked).toBe(true);
   });
 
-  it('opens the Plus screen as its paywall', () => {
-    const onUnlocked = jest.fn();
-    voiceEntitlement.source.openPaywall({onUnlocked});
-    expect(plusGate.request).toEqual({onUnlocked});
-    runInAction(() => {
-      plusGate.request = null;
-    });
+  it('never opens a paywall', () => {
+    voiceEntitlement.source.openPaywall({onUnlocked: jest.fn()});
+    expect(plusGate.request).toBeNull();
   });
 
   describe('in an ungated build', () => {
@@ -169,7 +166,9 @@ describe('VoiceModeStore', () => {
     const dev = new VoiceModeStore();
     expect(makePersistable).toHaveBeenCalledWith(
       dev,
-      expect.objectContaining({properties: ['userVoiceModeOverride']}),
+      expect.objectContaining({
+        properties: ['userVoiceModeOverride', 'pauseMode'],
+      }),
     );
 
     (global as any).__E2E__ = true;
@@ -177,7 +176,7 @@ describe('VoiceModeStore', () => {
     expect(makePersistable).toHaveBeenCalledWith(
       e2e,
       expect.objectContaining({
-        properties: ['userVoiceModeOverride', 'unlockOverride'],
+        properties: ['userVoiceModeOverride', 'unlockOverride', 'pauseMode'],
       }),
     );
   });

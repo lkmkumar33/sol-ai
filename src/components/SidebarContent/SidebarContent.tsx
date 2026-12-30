@@ -598,13 +598,6 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               testID="drawer-item-benchmark"
             />
             <Drawer.Item
-              label="AI Providers"
-              icon={() => <Text style={{color: theme.colors.primary}}>☁</Text>}
-              onPress={() => navigateTo(ROUTES.SOL_PROVIDERS)}
-              style={styles.menuDrawerItem}
-              testID="drawer-item-ai-providers"
-            />
-            <Drawer.Item
               label="Knowledge & Memory"
               icon={() => <Text style={{color: theme.colors.primary}}>⌘</Text>}
               onPress={() => navigateTo(ROUTES.SOL_KNOWLEDGE)}

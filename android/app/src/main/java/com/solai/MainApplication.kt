@@ -33,6 +33,7 @@ class MainApplication : Application(), ReactApplication {
               add(NavigationBarPackage())
               add(SpeechPlaybackPackage())
               add(VoiceCapturePackage())
+              add(PdfExportPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"

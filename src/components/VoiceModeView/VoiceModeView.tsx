@@ -93,7 +93,23 @@ export const VoiceModeView: React.FC = observer(() => {
   const {phase, micMuted, lastError} = voiceModeStore;
   const visual = voiceVisual(phase, micMuted);
   const status = voiceStatus(phase, micMuted, lastError, l10n.voiceMode);
-  const {title, hint} = status;
+  const {partialText, userTurn, interrupted, pauseMode, phoneHot} =
+    voiceModeStore;
+  const listening = phase === 'listening' && !micMuted;
+  const heading = !listening
+    ? status.title
+    : userTurn === 'speaking'
+      ? l10n.voiceMode.userSpeakingTitle
+      : userTurn === 'paused'
+        ? l10n.voiceMode.userPausedTitle
+        : interrupted
+          ? l10n.voiceMode.interruptedTitle
+          : status.title;
+  const caption =
+    partialText !== '' && (listening || phase === 'transcribing')
+      ? partialText
+      : '';
+  const {hint} = status;
   useAnnounceVoiceStatus(status, true);
   const exchange = latestExchange(
     chatSessionStore.currentSessionMessages ?? [],
@@ -101,7 +117,7 @@ export const VoiceModeView: React.FC = observer(() => {
   );
   const busy =
     phase === 'transcribing' || phase === 'thinking' || phase === 'speaking';
-  const orbSize = exchange ? ORB_SIZE_SMALL : ORB_SIZE;
+  const orbSize = exchange || caption ? ORB_SIZE_SMALL : ORB_SIZE;
   const transcriptRef =
     React.useRef<React.ComponentRef<typeof ScrollView>>(null);
 
@@ -209,7 +225,11 @@ export const VoiceModeView: React.FC = observer(() => {
           collapsable={false}>
           <View style={styles.handle} />
           <View style={styles.pill}>
-            <Text style={[theme.typography.titleS, styles.text]}>{title}</Text>
+            <Text
+              testID="voice-title"
+              style={[theme.typography.titleS, styles.text]}>
+              {heading}
+            </Text>
           </View>
           <View style={[styles.center, !exchange && styles.fill]}>
             <Pressable
@@ -233,7 +253,20 @@ export const VoiceModeView: React.FC = observer(() => {
         </View>
       </GestureDetector>
 
-      {!exchange && phase === 'listening' && !micMuted && (
+      {caption !== '' && (
+        <View style={styles.live} testID="voice-live-caption">
+          <Text style={[theme.typography.captionM, styles.dim]}>
+            {l10n.voiceMode.youLabel}
+          </Text>
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[theme.typography.titleM, styles.text]}>
+            {caption}
+          </Text>
+        </View>
+      )}
+
+      {!exchange && !caption && listening && (
         <Text
           testID="voice-caption-placeholder"
           style={[theme.typography.bodyS, styles.hint, styles.dim]}>
@@ -241,7 +274,7 @@ export const VoiceModeView: React.FC = observer(() => {
         </Text>
       )}
 
-      {exchange && (
+      {exchange && !caption && (
         <ScrollView
           ref={transcriptRef}
           testID="voice-transcript"
@@ -267,6 +300,44 @@ export const VoiceModeView: React.FC = observer(() => {
             </View>
           )}
         </ScrollView>
+      )}
+
+      {busy && (
+        <Pressable
+          onPress={tapCloud}
+          accessibilityRole="button"
+          testID="voice-interrupt"
+          style={styles.interrupt}>
+          <Text style={[theme.typography.titleS, styles.text]}>
+            {l10n.voiceMode.interruptButton}
+          </Text>
+        </Pressable>
+      )}
+
+      {listening && phoneHot && (
+        <Text
+          testID="voice-phone-hot"
+          style={[theme.typography.bodyS, styles.hint, styles.dim]}>
+          {l10n.voiceMode.phoneHot}
+        </Text>
+      )}
+
+      {listening && (
+        <View style={styles.pauses} testID="voice-pause-modes">
+          {(['fast', 'normal', 'patient', 'long'] as const).map(mode => (
+            <Pressable
+              key={mode}
+              onPress={() => voiceModeStore.setPauseMode(mode)}
+              accessibilityRole="radio"
+              accessibilityState={{checked: pauseMode === mode}}
+              testID={`voice-pause-${mode}`}
+              style={[styles.chip, pauseMode === mode && styles.chipOn]}>
+              <Text style={[theme.typography.captionM, styles.text]}>
+                {l10n.voiceMode.pauseModes[mode]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       )}
 
       <View style={styles.controls}>
@@ -355,6 +426,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: VOICE_COLORS.border,
     backgroundColor: VOICE_COLORS.card,
+  },
+  live: {flex: 1, padding: 20, gap: 8},
+  interrupt: {
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 10,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: VOICE_COLORS.glow,
+    backgroundColor: VOICE_COLORS.surface,
+  },
+  pauses: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: VOICE_COLORS.border,
+  },
+  chipOn: {
+    borderColor: VOICE_COLORS.glow,
+    backgroundColor: VOICE_COLORS.surface,
   },
   controls: {
     flexDirection: 'row',

@@ -12,19 +12,46 @@ import {
   cloudProviderManager,
   type CloudProviderConfig,
   type CloudProviderDraft,
+  type RoutingSettings,
 } from '../../services/cloudProviders';
-import {
-  chatServerUrl,
-  connectProviderToChat as startChatWith,
-} from '../../services/cloudProviders/useInChat';
+import {connectProviderToChat as startChatWith} from '../../services/cloudProviders/useInChat';
 
 export const CloudProvidersSettings: React.FC = () => {
   const [providers, setProviders] = useState<CloudProviderConfig[]>([]);
   const [editing, setEditing] = useState<CloudProviderDraft | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [busy, setBusy] = useState(false);
+  const [health, setHealth] = useState<
+    Record<string, {status: string; latencyMs?: number; message?: string}>
+  >({});
+  const [usage, setUsage] = useState<
+    Record<
+      string,
+      {
+        requestCount: number;
+        inputTokens: number;
+        outputTokens: number;
+        estimatedRequests: number;
+        totalLatencyMs: number;
+        errorCount: number;
+      }
+    >
+  >({});
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
-  const refresh = async () => setProviders(await cloudProviderManager.load());
+  const [routing, setRouting] = useState<RoutingSettings>({
+    autoRouting: false,
+    strategy: 'priority',
+  });
+  const changeRouting = async (patch: Partial<RoutingSettings>) =>
+    setRouting(await cloudProviderManager.setRouting(patch));
+
+  const refresh = async () => {
+    setRouting(await cloudProviderManager.getRouting());
+    setProviders(await cloudProviderManager.load());
+    setHealth(await cloudProviderManager.getHealth());
+    setUsage(await cloudProviderManager.getUsage());
+  };
   useEffect(() => {
     refresh().catch(console.warn);
   }, []);
@@ -91,6 +118,38 @@ export const CloudProvidersSettings: React.FC = () => {
         subtitle="Connect multiple model APIs. Keys stay in secure device storage."
       />
       <Card.Content>
+        <View style={styles.row}>
+          <View style={styles.info}>
+            <Text variant="titleSmall">Automatic routing</Text>
+            <Text variant="bodySmall">
+              If your chosen model hits a rate limit, timeout, network or server
+              error, chat and voice can use your backup or another enabled
+              connection. That company then receives the conversation.
+            </Text>
+          </View>
+          <Switch
+            testID="auto-routing-switch"
+            value={routing.autoRouting}
+            onValueChange={autoRouting => changeRouting({autoRouting})}
+          />
+        </View>
+        {routing.autoRouting && (
+          <View style={styles.actions}>
+            {(['priority', 'fastest', 'reliable', 'least-used'] as const).map(
+              strategy => (
+                <Button
+                  key={strategy}
+                  compact
+                  mode={
+                    routing.strategy === strategy ? 'contained' : 'outlined'
+                  }
+                  onPress={() => changeRouting({strategy})}>
+                  {strategy}
+                </Button>
+              ),
+            )}
+          </View>
+        )}
         {providers.map(provider => (
           <View key={provider.id} style={styles.provider}>
             <View style={styles.row}>
@@ -105,6 +164,13 @@ export const CloudProvidersSettings: React.FC = () => {
                     : 'API key not configured'}{' '}
                   · {provider.enabled ? 'Enabled' : 'Disabled'}
                   {provider.isPrimary ? ' · Primary' : ''}
+                  {routing.backupProviderId === provider.id &&
+                  !provider.isPrimary
+                    ? ' · Backup'
+                    : ''}
+                  {provider.fallbackOrder != null
+                    ? ` · Fallback #${provider.fallbackOrder}`
+                    : ''}
                 </Text>
               </View>
               <Switch
@@ -115,7 +181,35 @@ export const CloudProvidersSettings: React.FC = () => {
                 }}
               />
             </View>
+            <Text variant="labelSmall" style={styles.health}>
+              Health: {health[provider.id]?.status ?? 'not tested'}
+              {health[provider.id]?.latencyMs != null
+                ? ` · ${health[provider.id].latencyMs} ms`
+                : ''}
+            </Text>
             <View style={styles.actions}>
+              <Button
+                compact
+                onPress={async () => {
+                  setBusy(true);
+                  try {
+                    const result = await cloudProviderManager.testModel(
+                      provider.id,
+                    );
+                    await refresh();
+                    Alert.alert(
+                      'Model test',
+                      `${result.status}${result.latencyMs != null ? ` · ${result.latencyMs} ms` : ''}${result.message ? `\n${result.message}` : ''}`,
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}>
+                Test model
+              </Button>
+              <Button compact onPress={() => setDiagnosticsOpen(v => !v)}>
+                {diagnosticsOpen ? 'Hide usage' : 'Usage & diagnostics'}
+              </Button>
               <Button
                 compact
                 mode={provider.isPrimary ? 'contained' : 'outlined'}
@@ -125,10 +219,73 @@ export const CloudProvidersSettings: React.FC = () => {
                 }}>
                 Set primary
               </Button>
+              <Button
+                compact
+                disabled={provider.isPrimary}
+                onPress={async () => {
+                  if (provider.fallbackOrder != null) {
+                    await cloudProviderManager.clearFallback(provider.id);
+                    await refresh();
+                    return;
+                  }
+                  const current = Math.max(
+                    0,
+                    ...providers.map(p => p.fallbackOrder ?? 0),
+                  );
+                  await cloudProviderManager.setFallbackOrder(
+                    provider.id,
+                    current + 1,
+                  );
+                  await refresh();
+                }}>
+                {provider.fallbackOrder != null
+                  ? 'Remove fallback'
+                  : 'Add to fallback'}
+              </Button>
+              <Button
+                compact
+                disabled={provider.isPrimary || !provider.enabled}
+                onPress={() =>
+                  changeRouting({
+                    backupProviderId:
+                      routing.backupProviderId === provider.id
+                        ? undefined
+                        : provider.id,
+                  })
+                }>
+                {routing.backupProviderId === provider.id
+                  ? 'Remove backup'
+                  : 'Set backup'}
+              </Button>
+              <Button
+                compact
+                onPress={async () => {
+                  try {
+                    const found = await cloudProviderManager.detectCapabilities(
+                      provider.id,
+                    );
+                    const names = Object.entries(found)
+                      .filter(([, on]) => on)
+                      .map(([name]) => name);
+                    Alert.alert(
+                      'Capabilities',
+                      names.length
+                        ? names.join(', ')
+                        : 'This provider did not report any.',
+                    );
+                  } catch (e) {
+                    Alert.alert(
+                      'Detection failed',
+                      e instanceof Error ? e.message : 'Try again.',
+                    );
+                  }
+                }}>
+                Detect capabilities
+              </Button>
               <Button compact onPress={() => beginEdit(provider)}>
                 Configure
               </Button>
-              {provider.apiKeyConfigured && chatServerUrl(provider) && (
+              {provider.apiKeyConfigured && (
                 <Button
                   compact
                   mode="contained-tonal"
@@ -157,6 +314,41 @@ export const CloudProvidersSettings: React.FC = () => {
                 </Button>
               )}
             </View>
+            {diagnosticsOpen && (
+              <View style={styles.diagnostics}>
+                <Text variant="labelMedium">Usage for {provider.model}</Text>
+                <Text variant="bodySmall">
+                  Requests: {usage[provider.id]?.requestCount ?? 0} · Errors:{' '}
+                  {usage[provider.id]?.errorCount ?? 0}
+                </Text>
+                <Text variant="bodySmall">
+                  Input tokens: {usage[provider.id]?.inputTokens ?? 0} · Output
+                  tokens: {usage[provider.id]?.outputTokens ?? 0}
+                </Text>
+                <Text variant="bodySmall">
+                  Average latency:{' '}
+                  {usage[provider.id]?.requestCount
+                    ? Math.round(
+                        (usage[provider.id]?.totalLatencyMs ?? 0) /
+                          usage[provider.id].requestCount,
+                      )
+                    : 0}{' '}
+                  ms
+                </Text>
+                {(usage[provider.id]?.estimatedRequests ?? 0) > 0 && (
+                  <Text variant="bodySmall">
+                    Token counts unavailable on{' '}
+                    {usage[provider.id].estimatedRequests} request(s); token
+                    totals are partial, not estimates.
+                  </Text>
+                )}
+                {health[provider.id]?.message ? (
+                  <Text variant="bodySmall">
+                    Last diagnostic: {health[provider.id].message}
+                  </Text>
+                ) : null}
+              </View>
+            )}
           </View>
         ))}
         <Button mode="outlined" icon="plus" onPress={addCustom}>
@@ -249,4 +441,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   editor: {gap: 10, marginTop: 16},
+  health: {marginTop: 3, opacity: 0.8},
+  diagnostics: {
+    marginTop: 8,
+    padding: 10,
+    borderRadius: 8,
+    backgroundColor: 'rgba(120,140,170,0.10)',
+    gap: 3,
+  },
 });

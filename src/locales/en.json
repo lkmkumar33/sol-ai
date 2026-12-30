@@ -1613,7 +1613,7 @@
     "insufficientStorage": "Not enough space — free up {{requiredMb}} MB to install this model ({{freeMb}} MB available)."
   },
   "voiceMode": {
-    "captionHint": "Your words appear here when you pause. Sol's reply shows as it speaks.",
+    "captionHint": "Start talking. Your words show here as you speak.",
     "settingTitle": "Hands-free voice",
     "settingDescription": "Talk with the model in chat and hear its replies.",
     "unsupportedDeviceHelper": "May be slow on this phone.",
@@ -1675,7 +1675,18 @@
     "teaserTitle": "Voice conversation is a Plus feature",
     "teaserBody": "Talk hands-free. It answers aloud.",
     "teaserGetPlus": "Get Plus",
-    "teaserKeepTyping": "Keep typing, free"
+    "teaserKeepTyping": "Keep typing, free",
+    "userSpeakingTitle": "Hearing you",
+    "userPausedTitle": "Paused, go on",
+    "interruptedTitle": "Stopped, go ahead",
+    "interruptButton": "Tap to interrupt",
+    "pauseModes": {
+      "fast": "Quick reply",
+      "normal": "Normal",
+      "patient": "Let me pause",
+      "long": "Very long pause"
+    },
+    "phoneHot": "Phone is hot, so live words are off for now."
   },
   "onboarding": {
     "back": "Back",

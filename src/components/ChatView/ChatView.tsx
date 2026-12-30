@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import dayjs from 'dayjs';
+import {requestedFormat, shareDocument} from '../../utils/shareDocument';
 import {observer} from 'mobx-react';
 import calendar from 'dayjs/plugin/calendar';
 import {Snackbar} from 'react-native-paper';
@@ -626,6 +627,37 @@ export const ChatView = observer(
         setInputImages,
       });
 
+    // Create the file when a reply finishes and the request asked for one.
+    // messages are newest first.
+    const generating = React.useRef<string | null | undefined>(undefined);
+    React.useEffect(() => {
+      const sessionId = chatSessionStore.activeSessionId;
+      if (isStopVisible) {
+        generating.current = sessionId;
+        return;
+      }
+      const startedIn = generating.current;
+      generating.current = undefined;
+      // A new chat gets its id during the first run, so null matches any.
+      if (
+        startedIn === undefined ||
+        (startedIn !== null && startedIn !== sessionId) ||
+        chatSessionStore.isStopping
+      ) {
+        return;
+      }
+      const reply = messages.find(
+        m => m.author.id !== user.id && m.type === 'text',
+      );
+      const prompt = messages.find(m => m.author.id === user.id);
+      if (reply?.type === 'text' && prompt?.type === 'text' && reply.text) {
+        const format = requestedFormat(prompt.text);
+        if (format) {
+          shareDocument(reply.text, format);
+        }
+      }
+    }, [isStopVisible, messages, user.id]);
+
     // ============ AUTO-SCROLL ON NEW USER MESSAGE ============
     // Scroll to bottom when user sends a new message
     React.useEffect(() => {
@@ -768,6 +800,29 @@ export const ChatView = observer(
           },
           icon: () => <CopyIcon stroke={theme.colors.primary} />,
           disabled: false,
+        });
+      }
+
+      if (!isAuthor && selectedMessage.type === 'text') {
+        const {text} = selectedMessage;
+        baseItems.push({
+          label: 'Save as file',
+          icon: () => <CopyIcon stroke={theme.colors.primary} />,
+          disabled: false,
+          submenu: (
+            [
+              ['PDF', 'pdf'],
+              ['Word', 'docx'],
+              ['Excel', 'xlsx'],
+              ['PowerPoint', 'pptx'],
+            ] as const
+          ).map(([label, format]) => ({
+            label,
+            onPress: () => {
+              handleMenuDismiss();
+              shareDocument(text, format);
+            },
+          })),
         });
       }
 

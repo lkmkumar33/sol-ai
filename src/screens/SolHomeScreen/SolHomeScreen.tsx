@@ -18,17 +18,10 @@ const quickActions = [
   },
   {
     icon: 'cube-outline',
-    title: 'AI Models',
-    detail: 'On-device intelligence',
+    title: 'AI Model',
+    detail: 'Local and cloud models',
     route: ROUTES.MODELS,
     tint: '#6FD3FF',
-  },
-  {
-    icon: 'cloud-outline',
-    title: 'Providers',
-    detail: 'Connect cloud AI',
-    route: ROUTES.SOL_PROVIDERS,
-    tint: '#FFC857',
   },
   {
     icon: 'brain',

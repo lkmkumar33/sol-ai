@@ -12,6 +12,10 @@ jest.mock('../../../services/plus/catalog', () =>
 
 import {PlusTestFeatureScreen} from '../PlusTestFeatureScreen';
 
+jest.mock('../../../services/plus/gate', () =>
+  require('../../../../jest/fixtures/gatedPlusGate').mockGatedPlusGate(),
+);
+
 describe('PlusTestFeatureScreen', () => {
   beforeEach(() => {
     setShipOverride(['handsFreeVoice']);

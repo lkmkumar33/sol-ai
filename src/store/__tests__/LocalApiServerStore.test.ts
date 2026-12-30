@@ -12,6 +12,7 @@ import {
 import {mockModelStore} from '../../../__mocks__/stores/modelStore';
 import {mockPurchaseStore} from '../../../__mocks__/stores/purchaseStore';
 import {LocalCompletionEngine} from '../../api/completionEngines';
+import * as gate from '../../services/plus/gate';
 import NativeHardwareInfo from '../../specs/NativeHardwareInfo';
 
 jest.mock('buffer', () => jest.requireActual('buffer/'));
@@ -347,7 +348,32 @@ describe('LocalApiServerStore lifecycle', () => {
     expect(createdServers).toHaveLength(0);
   });
 
+  it('starts in the shipped app with nothing bought', async () => {
+    runInAction(() => {
+      mockPurchaseStore.plusUnlocked = false;
+    });
+    store.setEnabled(true);
+    await startRunning();
+    expect(store.status).toBe('running');
+  });
+
+  // The app ships ungated, but the store still refuses to run if the gate
+  // ever says no. Force the gate here so that guard stays tested.
   describe('behind Plus', () => {
+    let gateSpy: jest.SpyInstance;
+    beforeEach(() => {
+      gateSpy = jest
+        .spyOn(gate, 'isPlusUnlocked')
+        .mockImplementation(
+          () =>
+            (global as any).__PLUS_STORE_GATE__ === false ||
+            mockPurchaseStore.plusUnlocked,
+        );
+    });
+    afterEach(() => {
+      gateSpy.mockRestore();
+    });
+
     const lock = () =>
       runInAction(() => {
         mockPurchaseStore.plusUnlocked = false;

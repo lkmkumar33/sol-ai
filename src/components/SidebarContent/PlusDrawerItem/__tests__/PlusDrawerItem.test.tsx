@@ -13,6 +13,10 @@ import {setShipOverride} from '../../../../services/plus/shipOverride';
 
 import {PlusDrawerItem} from '../PlusDrawerItem';
 
+jest.mock('../../../../services/plus/gate', () =>
+  require('../../../../../jest/fixtures/gatedPlusGate').mockGatedPlusGate(),
+);
+
 let mockFeatures: PlusFeature[] | undefined;
 
 jest.mock('../../../../services/plus/catalog', () => {
@@ -61,7 +65,7 @@ describe('PlusDrawerItem', () => {
     setShipOverride(['handsFreeVoice']);
     const {getByTestId, getByText} = renderItem();
 
-    expect(getByText('Sol Plus')).toBeTruthy();
+    expect(getByText('Sol AI Plus')).toBeTruthy();
     expect(getByTestId('drawer-item-plus-subtitle')).toHaveTextContent(
       'Hands-free voice',
     );
@@ -138,7 +142,7 @@ describe('PlusDrawerItem', () => {
       'Unlocked',
     );
     expect(getByTestId('drawer-item-plus').props.accessibilityLabel).toBe(
-      'Sol Plus',
+      'Sol AI Plus',
     );
     expect(getByTestId('drawer-item-plus').props.accessibilityValue).toEqual({
       text: 'Unlocked',

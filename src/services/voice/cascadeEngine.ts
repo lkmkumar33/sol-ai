@@ -33,6 +33,8 @@ const findTurn = (turnId: string) => {
 export class CascadeVoiceEngine implements VoiceEngine {
   readonly id = 'cascade';
   private tier: AsrTier | null = null;
+  private decoding: Promise<void> | null = null;
+  private drafting = false;
 
   async prepare(tier: AsrTier): Promise<void> {
     this.tier = tier;
@@ -60,10 +62,60 @@ export class CascadeVoiceEngine implements VoiceEngine {
     }
   }
 
+  async draft(pcm: Uint8Array): Promise<string> {
+    if (!this.tier) {
+      return '';
+    }
+    this.drafting = true;
+    try {
+      return (await this.decode(pcm)).text.trim();
+    } catch (err) {
+      console.warn('[voiceMode] live caption failed:', err);
+      return '';
+    } finally {
+      this.drafting = false;
+    }
+  }
+
+  cancelDraft(): void {
+    if (this.drafting) {
+      whisperAsrEngine.cancelTranscription().catch(err => {
+        console.warn('[voiceMode] cancel caption failed:', err);
+      });
+    }
+  }
+
+  /** Whisper runs one decode at a time, so decodes wait their turn. */
+  private decode(pcm: Uint8Array): Promise<AsrTranscript> {
+    const run = async () => {
+      if (!this.tier) {
+        throw new Error('voice engine not prepared');
+      }
+      return whisperAsrEngine.transcribe(fromByteArray(pcm), {
+        tier: this.tier,
+        language: asrStore.spokenLanguage ?? undefined,
+      });
+    };
+    const result = this.decoding ? this.decoding.then(run, run) : run();
+    const settled: Promise<void> = result
+      .then(
+        () => {},
+        () => {},
+      )
+      .then(() => {
+        if (this.decoding === settled) {
+          this.decoding = null;
+        }
+      });
+    this.decoding = settled;
+    return result;
+  }
+
   runTurn(
     utterance: Uint8Array,
     port: VoiceTurnPort,
     on: VoiceTurnEvents,
+    draft?: Promise<string | null>,
   ): VoiceTurn {
     let aborted = false;
     let turnId: string | null = null;
@@ -102,27 +154,23 @@ export class CascadeVoiceEngine implements VoiceEngine {
       if (!vad.passed) {
         return 'empty';
       }
-      let transcript: AsrTranscript;
-      try {
-        if (!this.tier) {
-          throw new Error('voice engine not prepared');
+      let heard = (await draft)?.trim() ?? '';
+      if (!heard && !aborted) {
+        try {
+          heard = (await this.decode(utterance)).text;
+        } catch (err) {
+          if (aborted) {
+            return 'interrupted';
+          }
+          console.warn('[voiceMode] transcribe failed:', err);
+          return 'transcribe_failed';
         }
-        transcript = await whisperAsrEngine.transcribe(
-          fromByteArray(utterance),
-          {tier: this.tier, language: asrStore.spokenLanguage ?? undefined},
-        );
-      } catch (err) {
-        if (aborted) {
-          return 'interrupted';
-        }
-        console.warn('[voiceMode] transcribe failed:', err);
-        return 'transcribe_failed';
       }
       if (aborted) {
         return 'interrupted';
       }
-      const text = transcript.text.trim();
-      vtrace('asr', {chars: text.length, rawChars: transcript.text.length});
+      const text = heard.trim();
+      vtrace('asr', {chars: text.length, fromDraft: draft !== undefined});
       if (!text) {
         return 'empty';
       }

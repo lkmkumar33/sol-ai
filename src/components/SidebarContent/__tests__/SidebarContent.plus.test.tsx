@@ -16,6 +16,10 @@ import {plusGate} from '../../../services/plus/gate';
 import * as gate from '../../../services/plus/gate';
 import {setShipOverride} from '../../../services/plus/shipOverride';
 
+jest.mock('../../../services/plus/gate', () =>
+  require('../../../../jest/fixtures/gatedPlusGate').mockGatedPlusGate(),
+);
+
 jest.mock('../../../services/plus/catalog', () =>
   require('../../../../jest/fixtures/plus').mockUnshippedCatalog(),
 );
@@ -67,10 +71,10 @@ describe('SidebarContent Plus entry', () => {
     const {getAllByText} = render(<TestNavigator />);
 
     expect(
-      getAllByText(/^(Settings|Sol Plus|App Info)$/).map(
+      getAllByText(/^(Settings|Sol AI Plus|App Info)$/).map(
         node => node.props.children,
       ),
-    ).toEqual(['Settings', 'Sol Plus', 'App Info']);
+    ).toEqual(['Settings', 'Sol AI Plus', 'App Info']);
   });
 
   it('has no Plus entry in an ungated build, even with a feature shipped', () => {
@@ -80,7 +84,7 @@ describe('SidebarContent Plus entry', () => {
 
     expect(queryByTestId('drawer-item-plus')).toBeNull();
     expect(
-      getAllByText(/^(Settings|Sol Plus|App Info)$/).map(
+      getAllByText(/^(Settings|Sol AI Plus|App Info)$/).map(
         node => node.props.children,
       ),
     ).toEqual(['Settings', 'App Info']);

@@ -7,7 +7,7 @@ import React from 'react';
 import App from '../App';
 import {useTheme} from '../src/hooks/useTheme';
 import {themeFixtures} from '../jest/fixtures/theme';
-import {openPlus, plusGate} from '../src/services/plus/gate';
+import {plusGate} from '../src/services/plus/gate';
 import {setShipOverride} from '../src/services/plus/shipOverride';
 import {runInAction} from 'mobx';
 jest.useFakeTimers(); // Mock all timers
@@ -154,7 +154,12 @@ describe('Plus host', () => {
     const result = render(<App />);
     expect(result.queryByTestId('plus-host')).toBeNull();
 
-    act(() => openPlus());
+    // The app is ungated, so openPlus() is a no-op; open the host directly.
+    act(() =>
+      runInAction(() => {
+        plusGate.request = {};
+      }),
+    );
 
     const scope = result.getByTestId('plus-a11y-scope', {
       includeHiddenElements: true,
