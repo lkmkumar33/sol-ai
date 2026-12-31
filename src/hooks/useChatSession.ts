@@ -44,7 +44,7 @@ import {
   rememberFromUserMessage,
 } from '../services/offlineIntelligence';
 import {buildGuidance} from '../services/conversation';
-import {analyzeEmotion, setReplySpeed, speedFor} from '../services/emotion';
+import {analyzeEmotion, deliveryFor, setReplyDelivery} from '../services/emotion';
 import {
   convertToChatMessages,
   removeThinkingParts,
@@ -174,7 +174,7 @@ const prepareCompletion = async ({
     .filter(m => m.role === 'user' && typeof m.content === 'string')
     .map(m => m.content as string);
   const guidance = buildGuidance(message.text, earlierTurns, spoken);
-  setReplySpeed(speedFor(analyzeEmotion(message.text, earlierTurns)));
+  setReplyDelivery(deliveryFor(analyzeEmotion(message.text, earlierTurns)));
   const extraContext = [offlineContext, guidance].filter(Boolean).join('\n\n');
   const intelligenceMessages = !extraContext
     ? systemMessages

@@ -42,20 +42,29 @@ export const emotionHints = (a: EmotionAnalysis): string[] => {
   return hints;
 };
 
-/** Speaking speed for voices that support it. 1 is the normal voice. */
-export const speedFor = (a: EmotionAnalysis): number => {
+export type Delivery = {speed: number; pitch: number};
+
+const LIVELY = ['happiness', 'joy', 'excitement', 'pride', 'relief'];
+
+/** How Sol sounds for this turn. 1 is the normal voice. */
+export const deliveryFor = (a: EmotionAnalysis): Delivery => {
   if (isHeavy(a)) {
-    return 0.92;
+    return {speed: 0.9, pitch: 0.93};
   }
-  const emotion = a.primaryEmotion?.emotion;
-  if (emotion === 'excitement' || emotion === 'joy') {
-    return 1.07;
+  const emotion = a.primaryEmotion?.emotion ?? '';
+  if (LIVELY.includes(emotion)) {
+    return {speed: 1.08, pitch: 1.1};
   }
-  return emotion === 'confusion' ? 0.95 : 1;
+  if (emotion === 'amusement') {
+    return {speed: 1.05, pitch: 1.07};
+  }
+  return {speed: emotion === 'confusion' ? 0.95 : 1, pitch: 1};
 };
 
-let replySpeed = 1;
-export const setReplySpeed = (speed: number): void => {
-  replySpeed = speed;
+export const speedFor = (a: EmotionAnalysis): number => deliveryFor(a).speed;
+
+let reply: Delivery = {speed: 1, pitch: 1};
+export const setReplyDelivery = (delivery: Delivery): void => {
+  reply = delivery;
 };
-export const getReplySpeed = (): number => replySpeed;
+export const getReplyDelivery = (): Delivery => reply;

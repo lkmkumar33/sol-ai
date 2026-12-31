@@ -58,12 +58,12 @@ jobs:
       - name: Check out code
         uses: actions/checkout@v7
 
-      # Cache node_modules
+      # Cache node_modules (include ci.yml hash so native/dep changes bust stale caches)
       - name: Cache node_modules
         uses: actions/cache@v6
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**') }}
+          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**', '.github/workflows/ci.yml') }}
 
       # Step 2: Set up Node.js environment
       - name: Set up Node.js
@@ -75,7 +75,13 @@ jobs:
       - name: Install Yarn
         run: npm install -g yarn
 
-      # Step 3: Install dependencies and iOS Pods
+      - name: Install system dependencies for canvas
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev libpixman-1-dev
+
+      # Step 3: Install dependencies
       - name: Install dependencies
         run: yarn install
 
@@ -130,7 +136,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**') }}
+          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**', '.github/workflows/ci.yml') }}
 
       - name: Compare render performance with the base
         env:
@@ -186,10 +192,16 @@ jobs:
         uses: actions/cache@v6
         with:
           path: node_modules
-          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**') }}
+          key: ${{ runner.os }}-node-${{ hashFiles('yarn.lock', 'patches/**', '.github/workflows/ci.yml') }}
 
       - name: Install Yarn
         run: npm install -g yarn
+
+      - name: Install system dependencies for canvas
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev libpixman-1-dev
 
       - name: Install dependencies
         run: yarn install

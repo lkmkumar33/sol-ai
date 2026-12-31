@@ -44,12 +44,16 @@ import {
   ThinkingStripper,
   pickThinkingPlaceholder,
 } from '../services/tts/thinkingStripper';
-import {getReplySpeed} from '../services/emotion/response';
+import {getReplyDelivery} from '../services/emotion/response';
 import {toSpokenText} from '../services/conversation/speechText';
 import {
   expressiveStream,
   toExpressive,
 } from '../services/conversation/expression';
+import {
+  performingStream,
+  type Delivery,
+} from '../services/conversation/performance';
 import {
   VOICE_CLAUSE_FIRST_CHUNK_ENGINES,
   VOICE_FIRST_CHUNK_HOLD_MS,
@@ -898,27 +902,32 @@ export class TTSStore {
     this.streamPlaceholderEmitted = false;
     const voiceOpts = this.openVoiceStream(messageId, voice.engine);
     const engine = getEngine(voice.engine);
-    let engineHandle: StreamingHandle;
-    if (voice.engine === 'supertonic') {
-      engineHandle = (engine as SupertonicEngine).playStreaming(
-        voice,
-        voiceReady,
-        {
+    // The mood of the chat sets the normal voice; tags change it for a sentence.
+    const {speed, pitch} = getReplyDelivery();
+    const base = {
+      ...(speed === 1 ? {} : {speed}),
+      ...(pitch === 1 ? {} : {pitch}),
+    };
+    const open = (delivery: Delivery, after?: Promise<void>) => {
+      const ready = after ? after.then(() => undefined) : voiceReady;
+      const tone = {...base, ...delivery};
+      if (voice.engine === 'supertonic') {
+        return (engine as SupertonicEngine).playStreaming(voice, ready, {
           ...voiceOpts,
+          ...tone,
           language: this.supertonicLanguage,
           inferenceSteps: this.supertonicSteps,
-          // Slower for heavy moments, a little quicker for good news.
-          ...(getReplySpeed() === 1 ? {} : {speed: getReplySpeed()}),
-        },
+        });
+      }
+      const options = {...voiceOpts, ...tone};
+      return expressiveStream(
+        Object.keys(options).length
+          ? engine.playStreaming(voice, ready, options as StreamOptions)
+          : engine.playStreaming(voice, ready),
+        false,
       );
-    } else if (voiceOpts) {
-      engineHandle = engine.playStreaming(voice, voiceReady, voiceOpts);
-    } else {
-      engineHandle = engine.playStreaming(voice, voiceReady);
-    }
-    if (voice.engine !== 'supertonic') {
-      engineHandle = expressiveStream(engineHandle, false);
-    }
+    };
+    const engineHandle = performingStream(open, voice.engine === 'supertonic');
     const handle =
       voice.engine === 'phonon'
         ? this.withPhononFailureHook(engineHandle)

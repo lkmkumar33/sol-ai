@@ -12,6 +12,5 @@ export * from './DevToolsScreen';
 export * from './SolHomeScreen';
 export * from './SolProvidersScreen';
 export * from './SolKnowledgeScreen';
-export * from './SolControlScreen';
 
 export * from './AIModelScreen';

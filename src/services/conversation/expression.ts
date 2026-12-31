@@ -8,6 +8,17 @@ import type {StreamingHandle} from '../tts/types';
 const LAUGHTER =
   /(?:\*(?:laughs?|laughing|giggles?|giggling|chuckles?)\*|\[(?:laughs?|giggles?|chuckles?)\]|<laugh>|\b(?:(?:ha){2,}h?|(?:he){2,}|ha(?:[ -]ha)+|he(?:[ -]he)+|hah|lol)\b|(?:हा){2,}|(?:हे){2,}|हा हा(?: हा)*|[😂🤣😆])[!.,…]*/giu;
 const SIGHING = /(?:\*sighs?\*|\[sighs?\]|<sigh>)[.,…]*/giu;
+// Mood tags such as [excited] or `[sad]`. Only known words, so other
+// bracketed text is still read.
+const tag = (words: string) =>
+  new RegExp(`\`?\\[(?:${words})(?: tone)?\\]\`?(?!\\()`, 'gi');
+const LAUGH_TAG = tag(
+  'laugh|laughs|laughing|chuckle|chuckles|chuckling|giggle|giggles|audience laughter',
+);
+const SIGH_TAG = tag('sigh|sighs|sad');
+const SILENT_TAG = tag(
+  'excited|happy|delight|cheerful|playful|warm|gentle|soft|calm|surprised|shocked|angry|whisper|whisper in small voice|pause|short pause|emphasis|inhale|exhale|tsk|singing|interrupting|volume up|volume down|echo|low volume|low voice|screaming|shouting|loud|with strong accent|clearing throat|panting|moaning',
+);
 const STAGE = /\*(?:smiles?|grins?|pauses?|winks?|nods?)\*/giu;
 const SAD_OPENING =
   /^\s*(?:oh no\b|oh,? i'?m (?:so |really )?sorry|i'?m (?:so |really )?sorry to hear|that(?:'s| is) (?:really |so )?(?:sad|hard|tough|rough)|अरे नहीं|ओह)/iu;
@@ -18,6 +29,9 @@ export const toExpressive = (
   opening = true,
 ): string => {
   const spoken = text
+    .replace(LAUGH_TAG, canPerform ? '<laugh>' : '')
+    .replace(SIGH_TAG, canPerform ? '<sigh>' : '')
+    .replace(SILENT_TAG, '')
     .replace(LAUGHTER, canPerform ? '<laugh>' : '')
     .replace(SIGHING, canPerform ? '<sigh>' : '')
     .replace(STAGE, '')
@@ -35,7 +49,7 @@ export const toExpressive = (
 
 // The end of a streamed piece that may still grow into something to replace.
 const UNFINISHED =
-  /(?:\*[^*\n]{0,20}\*?|\[[a-z]{0,10}\]?|(?<![\p{L}])(?:(?:ha|he)(?:h?[ -]?(?:ha|he))*h?|h|lol?|e\.(?:g\.?)?|i\.(?:e\.?)?)[!.,… -]*|(?:हा|हे)(?: ?(?:हा|हे))*[!.,… ]*|https?:\/\/\S*)$/iu;
+  /(?:\*[^*\n]{0,20}\*?|`?\[[a-z ]{0,30}\]?`?|`|(?<![\p{L}])(?:(?:ha|he)(?:h?[ -]?(?:ha|he))*h?|h|lol?|e\.(?:g\.?)?|i\.(?:e\.?)?)[!.,… -]*|(?:हा|हे)(?: ?(?:हा|हे))*[!.,… ]*|https?:\/\/\S*)$/iu;
 const MAYBE_SAD =
   /^\s*(?:o|oh\b[^.!?]{0,24}|i'm so[^.!?]{0,20}|that's[^.!?]{0,14})$/iu;
 

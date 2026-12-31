@@ -49,7 +49,6 @@ const tabs = [
   ['home', 'Home', ROUTES.HOME],
   ['message-text-outline', 'Chat', ROUTES.CHAT],
   ['robot-outline', 'Agents', ROUTES.SOL_STUDIO],
-  ['book-open-page-variant-outline', 'Learn', ROUTES.LEARN],
   ['dots-grid', 'More', ''],
 ];
 const greeting = () => {
@@ -153,40 +152,6 @@ export const SolHomeScreen: React.FC = () => {
             </Text>
           </View>
         </LinearGradient>
-
-        <View style={styles.sectionHeader}>
-          <View>
-            <Text style={styles.sectionTitle}>Learn with Sol</Text>
-            <Text style={styles.sectionHint}>
-              Build confidence, one step at a time
-            </Text>
-          </View>
-          <Pressable onPress={() => open(ROUTES.LEARN)}>
-            <Text style={styles.seeAll}>
-              Explore <Icon name="arrow-right" size={13} color="#FFC857" />
-            </Text>
-          </Pressable>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => open(ROUTES.LEARN)}
-          style={styles.learnCard}>
-          <LinearGradient
-            colors={['rgba(35,58,92,0.96)', 'rgba(24,30,60,0.96)']}
-            style={StyleSheet.absoluteFill}
-          />
-          <View style={styles.learnIcon}>
-            <Icon name="school-outline" size={27} color="#6FD3FF" />
-          </View>
-          <View style={styles.learnCopy}>
-            <Text style={styles.learnTitle}>English Learning</Text>
-            <Text style={styles.learnBody}>
-              Words, grammar, listening and speaking practice.
-            </Text>
-            <Text style={styles.learnCta}>Continue learning →</Text>
-          </View>
-          <Icon name="chevron-right" color="#FFC857" size={25} />
-        </Pressable>
 
         <View style={styles.sectionHeader}>
           <View>
@@ -393,30 +358,6 @@ const styles = StyleSheet.create({
   sectionTitle: {fontSize: 18, color: '#FFFFFF', fontWeight: '800'},
   sectionHint: {fontSize: 11, color: '#98A0B5', marginTop: 3},
   seeAll: {fontSize: 12, color: '#FFC857', fontWeight: '700'},
-  learnCard: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#3B5272',
-    padding: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    overflow: 'hidden',
-  },
-  learnIcon: {
-    width: 49,
-    height: 49,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#4C9FC0',
-    backgroundColor: '#15314A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  learnCopy: {flex: 1, gap: 4},
-  learnTitle: {fontSize: 15, color: '#FFFFFF', fontWeight: '800'},
-  learnBody: {fontSize: 11, lineHeight: 16, color: '#AAB5CB'},
-  learnCta: {fontSize: 11, color: '#FFC857', fontWeight: '700', marginTop: 3},
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

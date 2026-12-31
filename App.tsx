@@ -54,7 +54,6 @@ import {
   SolHomeScreen,
   AIModelScreen,
   SolKnowledgeScreen,
-  SolControlScreen,
   SettingsScreen,
   BenchmarkScreen,
   AboutScreen,
@@ -62,7 +61,6 @@ import {
   // Dev tools screen. Only available in debug mode.
   DevToolsScreen,
 } from './src/screens';
-import {LearnScreen} from './src/screens/LearnScreen';
 import SolStudioScreen from './src/screens/SolStudioScreen';
 import {OnboardingStack} from './src/screens/OnboardingScreens';
 
@@ -156,11 +154,6 @@ const App = observer(() => {
                             <SidebarContent {...props} />
                           )}>
                           <Drawer.Screen
-                            name={ROUTES.LEARN}
-                            component={gestureHandlerRootHOC(LearnScreen)}
-                            options={{headerShown: false}}
-                          />
-                          <Drawer.Screen
                             name={ROUTES.HOME}
                             component={gestureHandlerRootHOC(SolHomeScreen)}
                             options={{
@@ -186,18 +179,6 @@ const App = observer(() => {
                               title: 'Knowledge & Memory',
                             }}
                           />
-                          {Platform.OS === 'android' && (
-                            <Drawer.Screen
-                              name={ROUTES.SOL_CONTROL}
-                              component={gestureHandlerRootHOC(
-                                SolControlScreen,
-                              )}
-                              options={{
-                                headerStyle: styles.headerWithoutDivider,
-                                title: 'Phone Control',
-                              }}
-                            />
-                          )}
                           <Drawer.Screen
                             name={ROUTES.CHAT}
                             component={gestureHandlerRootHOC(ChatScreen)}

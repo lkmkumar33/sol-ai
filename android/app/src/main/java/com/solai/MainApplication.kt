@@ -15,7 +15,6 @@ import com.facebook.soloader.SoLoader
 import com.solai.KeepAwakePackage
 import com.solai.HardwareInfoPackage
 import com.solai.NavigationBarPackage
-import com.solai.control.SolControlPackage
 import com.solai.download.DownloadPackage
 import com.solai.speech.SpeechPlaybackPackage
 import com.solai.voice.VoiceCapturePackage
@@ -35,7 +34,6 @@ class MainApplication : Application(), ReactApplication {
               add(SpeechPlaybackPackage())
               add(VoiceCapturePackage())
               add(PdfExportPackage())
-              add(SolControlPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"

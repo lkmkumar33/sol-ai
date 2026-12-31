@@ -41,7 +41,6 @@ import {MessageType} from '../../utils/types';
 import {ErrorState} from '../../utils/errors';
 import {user, assistant} from '../../utils/chat';
 
-import {runVoiceCommand} from '../../services/phoneControl/voiceCommand';
 import {VideoStudioScreen} from './VideoStudioScreen';
 
 const renderBubble = ({
@@ -95,7 +94,6 @@ export const ChatScreen: React.FC = observer(() => {
           {spoken: true, onTurnCreated},
         );
       },
-      command: runVoiceCommand,
       stop: () => handleStopPress(),
     },
   });

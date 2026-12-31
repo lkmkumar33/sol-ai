@@ -4,7 +4,6 @@ import {
   View,
   Alert,
   SectionList,
-  Platform,
 } from 'react-native';
 import {observer} from 'mobx-react';
 import {Divider, Drawer, Text} from 'react-native-paper';
@@ -556,19 +555,6 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
         <View>
           <Drawer.Section showDivider={false}>
             <Drawer.Item
-              label="Learn"
-              icon={() => (
-                <Icon
-                  name="school-outline"
-                  size={24}
-                  color={theme.colors.primary}
-                />
-              )}
-              onPress={() => navigateTo(ROUTES.LEARN)}
-              style={styles.menuDrawerItem}
-              testID="drawer-item-learn"
-            />
-            <Drawer.Item
               label="Workspace"
               icon={() => <Text style={{color: theme.colors.primary}}>✦</Text>}
               onPress={() => navigateTo(ROUTES.HOME)}
@@ -603,17 +589,6 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               style={styles.menuDrawerItem}
               testID="drawer-item-benchmark"
             />
-            {Platform.OS === 'android' && (
-              <Drawer.Item
-                label="Phone Control"
-                icon={() => (
-                  <Text style={{color: theme.colors.primary}}>✦</Text>
-                )}
-                onPress={() => navigateTo(ROUTES.SOL_CONTROL)}
-                style={styles.menuDrawerItem}
-                testID="drawer-item-phone-control"
-              />
-            )}
             <Drawer.Item
               label="Knowledge & Memory"
               icon={() => <Text style={{color: theme.colors.primary}}>⌘</Text>}

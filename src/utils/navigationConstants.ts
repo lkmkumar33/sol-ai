@@ -1,12 +1,10 @@
 // Navigation route names
 export const ROUTES = {
   // Main app routes
-  LEARN: 'Learn',
   HOME: 'Sol Home',
   CHAT: 'Chat',
   SOL_PROVIDERS: 'AI Providers',
   SOL_KNOWLEDGE: 'Knowledge & Memory',
-  SOL_CONTROL: 'Phone Control',
   MODELS: 'Models',
   SOL_STUDIO: 'Sol Studio',
   BENCHMARK: 'Benchmark',

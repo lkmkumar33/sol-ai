@@ -32,7 +32,7 @@ export const SOL_STUDIO: Omit<Studio, 'id' | 'created_at' | 'updated_at'> = {
   greeting: {
     text: 'Hey, main SOL hoon. Aaj ka din kaisa raha?',
     suggestedPrompts: [
-      'Mujhe English speaking practice karni hai',
+      'Chalo kuch mazedaar baat karte hain',
       'I had a rough day. Can we talk?',
       'Koi mazedaar kahani sunao',
     ],
