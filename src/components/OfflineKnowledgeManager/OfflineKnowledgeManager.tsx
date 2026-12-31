@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {Alert, View} from 'react-native';
+import {Alert, View, StyleSheet} from 'react-native';
 import {
   Button,
   Card,
@@ -155,19 +155,21 @@ export const OfflineKnowledgeManager: React.FC = () => {
     }
   };
 
+  const badgeColor = theme.dark ? '#5634C8' : theme.colors.primary;
+  const titleColor = theme.dark ? '#FFFFFF' : theme.colors.onSurface;
+  const subtitleColor = theme.dark ? '#C7C9E8' : theme.colors.onSurfaceVariant;
+  const hintColor = theme.dark ? '#D9DDF8' : theme.colors.onSurfaceVariant;
   return (
     <>
       <Card
         elevation={0}
-        style={{
-          marginHorizontal: 16,
-          marginVertical: 8,
-          overflow: 'hidden',
-          borderRadius: 20,
-          borderWidth: 1,
-          borderColor: theme.colors.outlineVariant,
-          backgroundColor: theme.colors.elevation.level1,
-        }}>
+        style={[
+          layout.s1,
+          {
+            borderColor: theme.colors.outlineVariant,
+            backgroundColor: theme.colors.elevation.level1,
+          },
+        ]}>
         <LinearGradient
           colors={
             theme.dark
@@ -176,64 +178,37 @@ export const OfflineKnowledgeManager: React.FC = () => {
           }
           start={{x: 0, y: 0}}
           end={{x: 1, y: 1}}
-          style={{paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14}}>
-          <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-            <View
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 14,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: theme.dark ? '#5634C8' : theme.colors.primary,
-              }}>
-              <Text style={{color: '#FFFFFF', fontSize: 22, fontWeight: '800'}}>
-                ✦
-              </Text>
+          style={layout.s2}>
+          <View style={layout.s3}>
+            <View style={[layout.s4, {backgroundColor: badgeColor}]}>
+              <Text style={layout.s5}>✦</Text>
             </View>
-            <View style={{flex: 1}}>
+            <View style={layout.s6}>
               <Text
                 variant="titleLarge"
-                style={{
-                  fontWeight: '800',
-                  color: theme.dark ? '#FFFFFF' : theme.colors.onSurface,
-                }}>
+                style={[layout.s7, {color: titleColor}]}>
                 Sol Intelligence
               </Text>
-              <Text
-                variant="bodySmall"
-                style={{
-                  color: theme.dark ? '#C7C9E8' : theme.colors.onSurfaceVariant,
-                }}>
+              <Text variant="bodySmall" style={{color: subtitleColor}}>
                 Offline memory · personal knowledge
               </Text>
             </View>
           </View>
-          <Text
-            variant="bodySmall"
-            style={{
-              marginTop: 12,
-              color: theme.dark ? '#D9DDF8' : theme.colors.onSurfaceVariant,
-            }}>
+          <Text variant="bodySmall" style={[layout.s8, {color: hintColor}]}>
             Your assistant can recall useful information across chats.
             Everything here stays on this device.
           </Text>
         </LinearGradient>
-        <Card.Content style={{paddingTop: 14}}>
-          <View style={{flexDirection: 'row', gap: 10, marginBottom: 12}}>
+        <Card.Content style={layout.s9}>
+          <View style={layout.s10}>
             <View
-              style={{
-                flex: 1,
-                padding: 12,
-                borderRadius: 14,
-                backgroundColor: theme.colors.secondaryContainer,
-              }}>
+              style={[
+                layout.s11,
+                {backgroundColor: theme.colors.secondaryContainer},
+              ]}>
               <Text
                 variant="headlineSmall"
-                style={{
-                  fontWeight: '800',
-                  color: theme.colors.onSecondaryContainer,
-                }}>
+                style={[layout.s7, {color: theme.colors.onSecondaryContainer}]}>
                 {knowledge.length}
               </Text>
               <Text
@@ -243,18 +218,13 @@ export const OfflineKnowledgeManager: React.FC = () => {
               </Text>
             </View>
             <View
-              style={{
-                flex: 1,
-                padding: 12,
-                borderRadius: 14,
-                backgroundColor: theme.colors.primaryContainer,
-              }}>
+              style={[
+                layout.s11,
+                {backgroundColor: theme.colors.primaryContainer},
+              ]}>
               <Text
                 variant="headlineSmall"
-                style={{
-                  fontWeight: '800',
-                  color: theme.colors.onPrimaryContainer,
-                }}>
+                style={[layout.s7, {color: theme.colors.onPrimaryContainer}]}>
                 {memories.length}
               </Text>
               <Text
@@ -270,13 +240,7 @@ export const OfflineKnowledgeManager: React.FC = () => {
             install a compatible ONNX sentence-embedding model and
             tokenizer.json; without it, keyword retrieval remains available.
           </Text>
-          <View
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: 8,
-              marginTop: 14,
-            }}>
+          <View style={layout.s12}>
             <Button
               mode="contained"
               onPress={() => setVisible(true)}
@@ -325,7 +289,7 @@ export const OfflineKnowledgeManager: React.FC = () => {
           </View>
           {knowledge.length > 0 && (
             <>
-              <Divider style={{marginVertical: 12}} />
+              <Divider style={layout.s13} />
               <Text variant="titleSmall">Saved knowledge</Text>
               {knowledge.slice(0, 8).map(item => (
                 <List.Item
@@ -348,7 +312,7 @@ export const OfflineKnowledgeManager: React.FC = () => {
           )}
           {memories.length > 0 && (
             <>
-              <Divider style={{marginVertical: 12}} />
+              <Divider style={layout.s13} />
               <Text variant="titleSmall">Automatic memories</Text>
               {memories.slice(0, 8).map(item => (
                 <List.Item
@@ -379,7 +343,7 @@ export const OfflineKnowledgeManager: React.FC = () => {
               label="Title (optional)"
               value={title}
               onChangeText={setTitle}
-              style={{marginBottom: 12}}
+              style={layout.s14}
             />
             <TextInput
               label="Information to remember"
@@ -401,3 +365,32 @@ export const OfflineKnowledgeManager: React.FC = () => {
   );
 };
 export default OfflineKnowledgeManager;
+
+const layout = StyleSheet.create({
+  s1: {
+    marginHorizontal: 16,
+    marginVertical: 8,
+    overflow: 'hidden',
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  s2: {paddingHorizontal: 16, paddingTop: 16, paddingBottom: 14},
+  s3: {flexDirection: 'row', alignItems: 'center', gap: 10},
+  s4: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  s5: {color: '#FFFFFF', fontSize: 22, fontWeight: '800'},
+  s6: {flex: 1},
+  s7: {fontWeight: '800'},
+  s8: {marginTop: 12},
+  s9: {paddingTop: 14},
+  s10: {flexDirection: 'row', gap: 10, marginBottom: 12},
+  s11: {flex: 1, padding: 12, borderRadius: 14},
+  s12: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14},
+  s13: {marginVertical: 12},
+  s14: {marginBottom: 12},
+});

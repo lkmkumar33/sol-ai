@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Alert, View, StyleSheet} from 'react-native';
 import {
   Button,
@@ -16,42 +16,11 @@ import {
 } from '../../services/cloudProviders';
 import {connectProviderToChat as startChatWith} from '../../services/cloudProviders/useInChat';
 
-const API_FORMATS = [
-  {kind: 'openai-compatible', label: 'OpenAI-compatible'},
-  {kind: 'anthropic', label: 'Anthropic'},
-  {kind: 'gemini', label: 'Gemini'},
-] as const;
-
-// Shortcuts that only fill the form. Nothing is added until the user saves.
-const PRESETS = [
-  ['OpenAI (GPT)', 'openai-compatible', 'https://api.openai.com/v1'],
-  ['Claude', 'anthropic', 'https://api.anthropic.com/v1'],
-  [
-    'Google Gemini',
-    'gemini',
-    'https://generativelanguage.googleapis.com/v1beta',
-  ],
-  ['Meta', 'openai-compatible', 'https://api.meta.ai/v1'],
-  [
-    'Qwen',
-    'openai-compatible',
-    'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',
-  ],
-  ['OpenRouter', 'openai-compatible', 'https://openrouter.ai/api/v1'],
-  ['Ollama (this phone)', 'openai-compatible', 'http://localhost:11434/v1'],
-] as const;
-
 export const CloudProvidersSettings: React.FC = () => {
   const [providers, setProviders] = useState<CloudProviderConfig[]>([]);
   const [editing, setEditing] = useState<CloudProviderDraft | null>(null);
   const [apiKey, setApiKey] = useState('');
   const [busy, setBusy] = useState(false);
-  const [models, setModels] = useState<string[]>([]);
-  const [search, setSearch] = useState('');
-  const [check, setCheck] = useState('');
-  const [checking, setChecking] = useState(false);
-  // Ignores a reply that arrives after the details were changed.
-  const checkRun = useRef(0);
   const [health, setHealth] = useState<
     Record<string, {status: string; latencyMs?: number; message?: string}>
   >({});
@@ -105,43 +74,11 @@ export const CloudProvidersSettings: React.FC = () => {
       ],
     );
 
-  const resetCheck = () => {
-    checkRun.current += 1;
-    setModels([]);
-    setSearch('');
-    setCheck('');
-    setChecking(false);
-  };
-  const fetchModels = async () => {
-    if (!editing) return;
-    resetCheck();
-    const run = checkRun.current;
-    setChecking(true);
-    try {
-      const found = await cloudProviderManager.listModels({
-        ...editing,
-        apiKey,
-      });
-      if (run !== checkRun.current) return;
-      setModels(found);
-      setCheck(`✓ Connected. ${found.length} models found. Tap one below.`);
-    } catch (e) {
-      if (run !== checkRun.current) return;
-      setCheck(`✗ Failed: ${e instanceof Error ? e.message : 'Try again.'}`);
-    }
-    setChecking(false);
-  };
-  const matches = models.filter(m =>
-    m.toLowerCase().includes(search.trim().toLowerCase()),
-  );
-
   const beginEdit = (provider: CloudProviderConfig) => {
-    resetCheck();
     setEditing({...provider, apiKey: ''});
     setApiKey('');
   };
   const addCustom = () => {
-    resetCheck();
     setEditing({
       name: '',
       kind: 'openai-compatible',
@@ -179,7 +116,6 @@ export const CloudProvidersSettings: React.FC = () => {
       <Card.Title
         title="Cloud AI Providers"
         subtitle="Connect multiple model APIs. Keys stay in secure device storage."
-        subtitleNumberOfLines={2}
       />
       <Card.Content>
         <View style={styles.row}>
@@ -424,66 +360,31 @@ export const CloudProvidersSettings: React.FC = () => {
             <Text variant="titleMedium">
               {editing.id ? `Configure ${editing.name}` : 'Custom endpoint'}
             </Text>
-            {!editing.id && (
-              <View style={styles.actions}>
-                {PRESETS.map(([name, kind, baseUrl]) => (
-                  <Button
-                    key={name}
-                    compact
-                    mode="outlined"
-                    onPress={() => {
-                      resetCheck();
-                      // A key typed for another company must not follow.
-                      setApiKey('');
-                      setEditing({
-                        ...editing,
-                        name,
-                        kind,
-                        baseUrl,
-                        model: '',
-                      });
-                    }}>
-                    {name}
-                  </Button>
-                ))}
-              </View>
-            )}
             <TextInput
               label="Provider name"
               value={editing.name}
               onChangeText={name => setEditing({...editing, name})}
               mode="outlined"
             />
-            <Text variant="labelLarge">API format</Text>
-            <View style={styles.actions}>
-              {API_FORMATS.map(format => {
-                const selected =
-                  format.kind === editing.kind ||
-                  (format.kind === 'openai-compatible' &&
-                    editing.kind === 'openai');
-                return (
-                  <Button
-                    key={format.kind}
-                    testID={`api-format-${format.kind}`}
-                    compact
-                    mode={selected ? 'contained' : 'outlined'}
-                    accessibilityState={{selected}}
-                    onPress={() => {
-                      resetCheck();
-                      setEditing({...editing, kind: format.kind});
-                    }}>
-                    {format.label}
-                  </Button>
-                );
-              })}
-            </View>
+            <TextInput
+              label="API format (openai-compatible, anthropic, gemini)"
+              value={editing.kind}
+              onChangeText={v =>
+                setEditing({...editing, kind: v as CloudProviderDraft['kind']})
+              }
+              mode="outlined"
+            />
             <TextInput
               label="Base URL"
               value={editing.baseUrl}
-              onChangeText={baseUrl => {
-                resetCheck();
-                setEditing({...editing, baseUrl});
-              }}
+              onChangeText={baseUrl => setEditing({...editing, baseUrl})}
+              autoCapitalize="none"
+              mode="outlined"
+            />
+            <TextInput
+              label="Model ID"
+              value={editing.model}
+              onChangeText={model => setEditing({...editing, model})}
               autoCapitalize="none"
               mode="outlined"
             />
@@ -494,52 +395,8 @@ export const CloudProvidersSettings: React.FC = () => {
                   : 'API key'
               }
               value={apiKey}
-              onChangeText={v => {
-                resetCheck();
-                setApiKey(v);
-              }}
+              onChangeText={setApiKey}
               secureTextEntry
-              autoCapitalize="none"
-              mode="outlined"
-            />
-            <Button
-              testID="fetch-models"
-              mode="contained-tonal"
-              loading={checking}
-              disabled={checking}
-              onPress={fetchModels}>
-              Check & fetch models
-            </Button>
-            {!!check && <Text variant="bodyMedium">{check}</Text>}
-            {models.length > 0 && (
-              <View>
-                <TextInput
-                  label="Search models"
-                  value={search}
-                  onChangeText={setSearch}
-                  autoCapitalize="none"
-                  mode="outlined"
-                />
-                {matches.slice(0, 30).map(id => (
-                  <Button
-                    key={id}
-                    compact
-                    mode={editing.model === id ? 'contained' : 'text'}
-                    onPress={() => setEditing({...editing, model: id})}>
-                    {id}
-                  </Button>
-                ))}
-                {matches.length > 30 && (
-                  <Text variant="bodySmall">
-                    Showing 30 of {matches.length}. Search to narrow the list.
-                  </Text>
-                )}
-              </View>
-            )}
-            <TextInput
-              label="Model ID (type it, or pick above)"
-              value={editing.model}
-              onChangeText={model => setEditing({...editing, model})}
               autoCapitalize="none"
               mode="outlined"
             />

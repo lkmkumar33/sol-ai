@@ -27,6 +27,7 @@ import type {
   Voice,
   VoiceFileSource,
 } from '../../types';
+import {expressiveStream, toExpressive} from '../../../conversation/expression';
 import {SUPERTONIC_VOICES} from './voices';
 
 export type SupertonicProgressCallback = (progress: number) => void;
@@ -348,7 +349,7 @@ export class SupertonicEngine implements NeuralEngine {
       throw new Error('Supertonic model is not installed');
     }
     await ttsRuntime.acquire(this, () =>
-      Speech.speak(text, voice.id, {
+      Speech.speak(toExpressive(text, true), voice.id, {
         language: opts?.language ?? DEFAULT_SUPERTONIC_LANGUAGE,
         ...(opts?.inferenceSteps ? {inferenceSteps: opts.inferenceSteps} : {}),
       }),
@@ -364,7 +365,7 @@ export class SupertonicEngine implements NeuralEngine {
     },
   ): StreamingHandle {
     const {language, inferenceSteps, ...streamOpts} = opts ?? {};
-    return createEngineStreamingHandle(
+    const handle = createEngineStreamingHandle(
       this,
       voice.id,
       {
@@ -374,6 +375,7 @@ export class SupertonicEngine implements NeuralEngine {
       },
       waitFor,
     );
+    return expressiveStream(handle, true);
   }
 
   async stop(): Promise<void> {

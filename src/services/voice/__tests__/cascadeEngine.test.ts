@@ -120,6 +120,20 @@ describe('CascadeVoiceEngine', () => {
       expect(port.send).not.toHaveBeenCalled();
     });
 
+    it('runs a phone command without sending it to the chat', async () => {
+      const command = jest.fn().mockResolvedValue(true);
+      const port = {...makePort(), command};
+      const turn = engine.runTurn(speech(500), port, events());
+
+      await expect(turn.done).resolves.toBe('answered');
+      expect(command).toHaveBeenCalledWith(
+        'What is the capital of France?',
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(port.send).not.toHaveBeenCalled();
+    });
+
     it('sends nothing for an empty transcript', async () => {
       transcribe.mockResolvedValueOnce({text: '  ', language: 'en'});
       const port = makePort();

@@ -5,6 +5,7 @@ import {
   StatusBar,
   StyleSheet,
   View,
+  Platform,
 } from 'react-native';
 
 import {observer} from 'mobx-react';
@@ -53,6 +54,7 @@ import {
   SolHomeScreen,
   AIModelScreen,
   SolKnowledgeScreen,
+  SolControlScreen,
   SettingsScreen,
   BenchmarkScreen,
   AboutScreen,
@@ -184,6 +186,18 @@ const App = observer(() => {
                               title: 'Knowledge & Memory',
                             }}
                           />
+                          {Platform.OS === 'android' && (
+                            <Drawer.Screen
+                              name={ROUTES.SOL_CONTROL}
+                              component={gestureHandlerRootHOC(
+                                SolControlScreen,
+                              )}
+                              options={{
+                                headerStyle: styles.headerWithoutDivider,
+                                title: 'Phone Control',
+                              }}
+                            />
+                          )}
                           <Drawer.Screen
                             name={ROUTES.CHAT}
                             component={gestureHandlerRootHOC(ChatScreen)}

@@ -2377,7 +2377,7 @@ describe('useVoiceMode', () => {
         view.setInt16(i * 2, i % 2 ? 150 : -150, true);
       }
       const {engine, enter} = renderVoiceMode();
-      engine.draft = jest.fn(async (pcm: Uint8Array) => String(pcm.length));
+      engine.draft = jest.fn(async (audio: Uint8Array) => String(audio.length));
       await enter();
       speak(500);
       await flush();

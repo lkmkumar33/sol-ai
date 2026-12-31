@@ -1,3 +1,4 @@
+/* eslint-disable no-bitwise -- Reading the binary GGUF format needs bit operations. */
 /**
  * Minimal GGUF header reader for the remote MTP capability probe.
  *

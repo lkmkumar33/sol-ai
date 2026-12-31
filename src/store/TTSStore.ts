@@ -44,6 +44,12 @@ import {
   ThinkingStripper,
   pickThinkingPlaceholder,
 } from '../services/tts/thinkingStripper';
+import {getReplySpeed} from '../services/emotion/response';
+import {toSpokenText} from '../services/conversation/speechText';
+import {
+  expressiveStream,
+  toExpressive,
+} from '../services/conversation/expression';
 import {
   VOICE_CLAUSE_FIRST_CHUNK_ENGINES,
   VOICE_FIRST_CHUNK_HOLD_MS,
@@ -761,9 +767,15 @@ export class TTSStore {
       text,
       {hadReasoning: opts?.hadReasoning},
     );
+    // Supertonic turns laughter into sound; other voices drop the words.
+    const readable = toSpokenText(
+      voice.engine === 'supertonic'
+        ? cleanText
+        : toExpressive(cleanText, false),
+    );
     const spokenText = hadNonEmptyThink
-      ? `${pickThinkingPlaceholder()} ${cleanText}`
-      : cleanText;
+      ? `${pickThinkingPlaceholder()} ${readable}`
+      : readable;
 
     const playing = runInAction(() => {
       this.playbackState = {mode: 'playing', messageId};
@@ -895,12 +907,17 @@ export class TTSStore {
           ...voiceOpts,
           language: this.supertonicLanguage,
           inferenceSteps: this.supertonicSteps,
+          // Slower for heavy moments, a little quicker for good news.
+          ...(getReplySpeed() === 1 ? {} : {speed: getReplySpeed()}),
         },
       );
     } else if (voiceOpts) {
       engineHandle = engine.playStreaming(voice, voiceReady, voiceOpts);
     } else {
       engineHandle = engine.playStreaming(voice, voiceReady);
+    }
+    if (voice.engine !== 'supertonic') {
+      engineHandle = expressiveStream(engineHandle, false);
     }
     const handle =
       voice.engine === 'phonon'

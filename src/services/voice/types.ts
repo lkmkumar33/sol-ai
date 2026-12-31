@@ -17,6 +17,15 @@ export interface VoiceTurnPort {
    * run settles.
    */
   send(text: string, onTurnCreated: (turnId: string) => void): Promise<void>;
+  /**
+   * Handles the words as a phone command instead of a chat message. Returns
+   * false when they are not one.
+   */
+  command?(
+    text: string,
+    interrupted: () => boolean,
+    speaking: () => void,
+  ): Promise<boolean>;
   /** Stops the running reply, as the Stop button does. */
   stop(): void;
 }

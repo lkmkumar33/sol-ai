@@ -3,8 +3,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: {
     getItem: async (k: string) => mockStore.get(k) ?? null,
-    setItem: async (k: string, v: string) => void mockStore.set(k, v),
-    removeItem: async (k: string) => void mockStore.delete(k),
+    setItem: async (k: string, v: string) => {
+      mockStore.set(k, v);
+    },
+    removeItem: async (k: string) => {
+      mockStore.delete(k);
+    },
   },
 }));
 

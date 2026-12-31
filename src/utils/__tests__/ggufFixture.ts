@@ -1,3 +1,4 @@
+/* eslint-disable no-bitwise -- Writing binary GGUF test data needs bit operations. */
 /**
  * Builds real GGUF header bytes for reader tests, and a Range-aware fetch
  * mock that serves them the way a CDN would. Kept byte-accurate to the GGUF

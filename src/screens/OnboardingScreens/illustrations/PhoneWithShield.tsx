@@ -1,3 +1,4 @@
+import {StyleSheet} from 'react-native';
 import React from 'react';
 import Svg, {Rect} from 'react-native-svg';
 
@@ -56,12 +57,15 @@ export const PhoneWithShield: React.FC<PhoneWithShieldProps> = ({
       <ShieldGlyph
         width={shieldSize}
         height={shieldSize}
-        style={{
-          position: 'absolute',
-          top: (49.8 / viewBoxH) * height,
-          left: (width - shieldSize) / 2,
-        }}
+        style={[
+          layout.s1,
+          {top: (49.8 / viewBoxH) * height, left: (width - shieldSize) / 2},
+        ]}
       />
     </>
   );
 };
+
+const layout = StyleSheet.create({
+  s1: {position: 'absolute'},
+});

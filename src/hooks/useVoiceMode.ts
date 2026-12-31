@@ -185,6 +185,8 @@ class VoiceModeController {
           this.sendingToNewChat = false;
         });
     },
+    command: async (text, interrupted, speaking) =>
+      (await this.port.command?.(text, interrupted, speaking)) ?? false,
     stop: () => this.port.stop(),
   };
 

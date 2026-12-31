@@ -1,5 +1,11 @@
 import React, {useContext, useEffect, useState} from 'react';
-import {TouchableOpacity, View, Alert, SectionList} from 'react-native';
+import {
+  TouchableOpacity,
+  View,
+  Alert,
+  SectionList,
+  Platform,
+} from 'react-native';
 import {observer} from 'mobx-react';
 import {Divider, Drawer, Text} from 'react-native-paper';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -597,6 +603,17 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               style={styles.menuDrawerItem}
               testID="drawer-item-benchmark"
             />
+            {Platform.OS === 'android' && (
+              <Drawer.Item
+                label="Phone Control"
+                icon={() => (
+                  <Text style={{color: theme.colors.primary}}>✦</Text>
+                )}
+                onPress={() => navigateTo(ROUTES.SOL_CONTROL)}
+                style={styles.menuDrawerItem}
+                testID="drawer-item-phone-control"
+              />
+            )}
             <Drawer.Item
               label="Knowledge & Memory"
               icon={() => <Text style={{color: theme.colors.primary}}>⌘</Text>}

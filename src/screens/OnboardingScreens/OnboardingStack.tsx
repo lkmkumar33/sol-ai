@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {View} from 'react-native';
+import {View, StyleSheet} from 'react-native';
 import {createStackNavigator} from '@react-navigation/stack';
 
 import {ROUTES} from '../../utils/navigationConstants';
@@ -27,7 +27,7 @@ const Stack = createStackNavigator();
 export const OnboardingStack: React.FC = () => {
   const [chromeStep, setChromeStep] = useState<OnboardingChromeStep>('splash');
   return (
-    <View style={{flex: 1}}>
+    <View style={layout.s1}>
       <Stack.Navigator
         screenOptions={{headerShown: false, gestureEnabled: false}}
         initialRouteName={ROUTES.ONBOARDING.SPLASH}
@@ -76,3 +76,7 @@ export const OnboardingStack: React.FC = () => {
     </View>
   );
 };
+
+const layout = StyleSheet.create({
+  s1: {flex: 1},
+});

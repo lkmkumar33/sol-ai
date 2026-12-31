@@ -43,6 +43,8 @@ import {
   buildOfflineContext,
   rememberFromUserMessage,
 } from '../services/offlineIntelligence';
+import {buildGuidance} from '../services/conversation';
+import {analyzeEmotion, setReplySpeed, speedFor} from '../services/emotion';
 import {
   convertToChatMessages,
   removeThinkingParts,
@@ -166,15 +168,23 @@ const prepareCompletion = async ({
       return '';
     },
   );
-  const intelligenceMessages = !offlineContext
+  // Manner and feeling hints for this message, typed or spoken, any model.
+  // Only this chat's earlier turns are read; nothing emotional is saved.
+  const earlierTurns = chatMessages
+    .filter(m => m.role === 'user' && typeof m.content === 'string')
+    .map(m => m.content as string);
+  const guidance = buildGuidance(message.text, earlierTurns, spoken);
+  setReplySpeed(speedFor(analyzeEmotion(message.text, earlierTurns)));
+  const extraContext = [offlineContext, guidance].filter(Boolean).join('\n\n');
+  const intelligenceMessages = !extraContext
     ? systemMessages
     : systemMessages.length
       ? systemMessages.map((item, index) =>
           index === 0
-            ? {...item, content: `${item.content}\n\n${offlineContext}`}
+            ? {...item, content: `${item.content}\n\n${extraContext}`}
             : item,
         )
-      : [{role: 'system' as const, content: offlineContext}];
+      : [{role: 'system' as const, content: extraContext}];
 
   // Talent-contributed system-prompt fragments (e.g. search grounding). Kept on
   // the initial messages array so they persist across every follow-up tool turn.

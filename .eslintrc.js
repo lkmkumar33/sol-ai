@@ -53,6 +53,10 @@ module.exports = {
   ],
   rules: {
     'prettier/prettier': 'error',
+    // `void promise` as a statement marks a deliberately un-awaited call.
+    'no-void': ['warn', {allowAsStatement: true}],
+    // Render props such as `right={() => ...}` are not nested components.
+    'react/no-unstable-nested-components': ['warn', {allowAsProps: true}],
     'no-restricted-syntax': ['error', AGENT_SETTER, ...SERVER_TYPE_LITERAL],
   },
   overrides: [

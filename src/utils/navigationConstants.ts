@@ -6,6 +6,7 @@ export const ROUTES = {
   CHAT: 'Chat',
   SOL_PROVIDERS: 'AI Providers',
   SOL_KNOWLEDGE: 'Knowledge & Memory',
+  SOL_CONTROL: 'Phone Control',
   MODELS: 'Models',
   SOL_STUDIO: 'Sol Studio',
   BENCHMARK: 'Benchmark',

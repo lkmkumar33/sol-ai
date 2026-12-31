@@ -122,6 +122,7 @@ export class CascadeVoiceEngine implements VoiceEngine {
     let sending: Promise<void> | null = null;
     let interrupting: Promise<void> | null = null;
     let finished = false;
+    let commanding = false;
 
     const interrupt = (): Promise<void> => {
       if (finished) {
@@ -130,6 +131,11 @@ export class CascadeVoiceEngine implements VoiceEngine {
       interrupting ??= (async () => {
         aborted = true;
         vtrace('turn.interrupt', {sending: !!sending, turnId});
+        if (commanding) {
+          // The user spoke over the spoken result.
+          await ttsStore.stop('interrupt').catch(() => {});
+          return;
+        }
         if (!sending) {
           await whisperAsrEngine.cancelTranscription().catch(err => {
             console.warn('[voiceMode] cancel transcription failed:', err);
@@ -175,6 +181,21 @@ export class CascadeVoiceEngine implements VoiceEngine {
         return 'empty';
       }
       on.transcribed(text);
+      if (port.command) {
+        commanding = true;
+        const handled = await port.command(
+          text,
+          () => aborted,
+          () => on.speechStarted(),
+        );
+        commanding = false;
+        if (handled) {
+          return aborted ? 'interrupted' : 'answered';
+        }
+        if (aborted) {
+          return 'interrupted';
+        }
+      }
       const stopWatching = when(
         () => {
           const startedId = ttsStore.voiceSpeechStarted;

@@ -1,5 +1,5 @@
 import React from 'react';
-import {View, TouchableOpacity, Image, Alert} from 'react-native';
+import {View, TouchableOpacity, Image, Alert, StyleSheet} from 'react-native';
 import {observer} from 'mobx-react-lite';
 import {useNavigation} from '@react-navigation/native';
 import {Text, Card, IconButton} from 'react-native-paper';
@@ -91,7 +91,7 @@ export const SquareStudioCard: React.FC<SquareStudioCardProps> = observer(
           activeOpacity={0.7}>
           <Card
             elevation={0}
-            style={[styles.card, {borderColor: colors[1], borderWidth: 0.5}]}
+            style={[styles.card, [layout.s1, {borderColor: colors[1]}]]}
             contentStyle={styles.cardInner}>
             <View style={styles.cardContent}>
               <View style={[styles.thumbnail, {backgroundColor: colors[0]}]}>
@@ -183,3 +183,7 @@ export const SquareStudioCard: React.FC<SquareStudioCardProps> = observer(
     );
   },
 );
+
+const layout = StyleSheet.create({
+  s1: {borderWidth: 0.5},
+});

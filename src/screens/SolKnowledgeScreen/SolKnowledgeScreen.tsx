@@ -8,7 +8,7 @@ export const SolKnowledgeScreen: React.FC = () => {
   const theme = useTheme();
   return (
     <ScrollView
-      style={{flex: 1, backgroundColor: theme.colors.background}}
+      style={[layout.s1, {backgroundColor: theme.colors.background}]}
       contentContainerStyle={styles.content}>
       <CosmicScreenHeader
         eyebrow="PERSONAL CONTEXT"
@@ -22,4 +22,8 @@ export const SolKnowledgeScreen: React.FC = () => {
 };
 const styles = StyleSheet.create({
   content: {padding: 16, paddingBottom: 32},
+});
+
+const layout = StyleSheet.create({
+  s1: {flex: 1},
 });

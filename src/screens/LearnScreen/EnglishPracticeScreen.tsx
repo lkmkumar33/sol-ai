@@ -103,7 +103,7 @@ export const EnglishPracticeScreen: React.FC<Props> = ({
             style={s.back}>
             <Icon name="arrow-left" color="#FFFFFF" size={22} />
           </Pressable>
-          <View style={{flex: 1}}>
+          <View style={layout.s1}>
             <Text style={s.kicker}>SOL ENGLISH STUDIO</Text>
             <Text style={s.title}>{item.title}</Text>
           </View>
@@ -158,7 +158,7 @@ export const EnglishPracticeScreen: React.FC<Props> = ({
                 size={21}
               />
             </View>
-            <View style={{flex: 1}}>
+            <View style={layout.s1}>
               <Text style={s.levelName}>{level.label}</Text>
               <Text style={s.levelDetail}>{level.detail}</Text>
             </View>
@@ -185,12 +185,7 @@ export const EnglishPracticeScreen: React.FC<Props> = ({
                 <Pressable
                   key={answer}
                   onPress={() => setSelected(index)}
-                  style={[
-                    s.answer,
-                    selected === index && {
-                      borderColor: index === 1 ? '#3DDC97' : '#FF6B6B',
-                    },
-                  ]}>
+                  style={[s.answer, selected === index && answerBorder(index)]}>
                   <Text style={s.answerText}>
                     {
                       [
@@ -460,3 +455,13 @@ const s = StyleSheet.create({
     marginTop: 5,
   },
 });
+
+const layout = StyleSheet.create({
+  right: {borderColor: '#3DDC97'},
+  wrong: {borderColor: '#FF6B6B'},
+  s1: {flex: 1},
+});
+
+// The second answer is the correct one.
+const answerBorder = (index: number) =>
+  index === 1 ? layout.right : layout.wrong;

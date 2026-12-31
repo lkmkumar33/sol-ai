@@ -171,10 +171,24 @@ export async function rememberFromUserMessage(message: string): Promise<void> {
     {regex: /\bremember that\b/i, category: 'explicit'},
     {regex: /\bfrom now on\b/i, category: 'preference'},
   ];
+  // Secrets are never remembered, even when asked.
+  if (
+    /\b(password|passcode|pin|otp|cvv|card number|aadhaar|api key|secret)\b|पासवर्ड/i.test(
+      text,
+    ) ||
+    /\d{9,}/.test(text.replace(/[ -]/g, ''))
+  ) {
+    return;
+  }
   const match = patterns.find(item => item.regex.test(text));
   if (!match) return;
   const memories = await readArray<MemoryRecord>(MEMORY_KEY);
-  const duplicate = memories.find(item => score(text, item.content) > 0.82);
+  // A new name replaces the old one instead of sitting beside it.
+  const duplicate = memories.find(item =>
+    /\bmy name is\b/i.test(text)
+      ? /\bmy name is\b/i.test(item.content)
+      : score(text, item.content) > 0.82,
+  );
   if (duplicate) {
     await writeArray(
       MEMORY_KEY,
