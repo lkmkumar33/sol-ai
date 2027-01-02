@@ -1,0 +1,1 @@
+export {VideoStudioEmptyPlaceholder} from './VideoStudioEmptyPlaceholder';

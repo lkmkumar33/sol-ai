@@ -1,0 +1,68 @@
+{
+  "checked": 769,
+  "passed": 769,
+  "rejected": 0,
+  "language": {
+    "hinglish": 383,
+    "english": 275,
+    "hindi": 111
+  },
+  "category": {
+    "everyday_conversations": 75,
+    "emotional_support": 74,
+    "problem_solving": 39,
+    "technology": 48,
+    "learning_education": 68,
+    "work_career": 13,
+    "creative_conversations": 76,
+    "daily_routines": 74,
+    "health_wellness": 62,
+    "relationships": 76,
+    "entertainment_hobbies": 80,
+    "travel_local": 84
+  },
+  "categories_missing": [],
+  "reasons": {},
+  "warning_counts": {
+    "same opening line": 1,
+    "SOL uses a male verb form": 5
+  },
+  "warnings": [
+    {
+      "id": "SOL-000033",
+      "warnings": [
+        "same opening line as SOL-000002"
+      ]
+    },
+    {
+      "id": "SOL-000428",
+      "warnings": [
+        "SOL uses a male verb form"
+      ]
+    },
+    {
+      "id": "SOL-000434",
+      "warnings": [
+        "SOL uses a male verb form"
+      ]
+    },
+    {
+      "id": "SOL-000553",
+      "warnings": [
+        "SOL uses a male verb form"
+      ]
+    },
+    {
+      "id": "SOL-000720",
+      "warnings": [
+        "SOL uses a male verb form"
+      ]
+    },
+    {
+      "id": "SOL-000726",
+      "warnings": [
+        "SOL uses a male verb form"
+      ]
+    }
+  ]
+}
