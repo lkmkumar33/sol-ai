@@ -1,0 +1,28 @@
+diff --git a/node_modules/@pocketpalai/react-native-speech/lib/module/utils/stripMarkdown.js b/node_modules/@pocketpalai/react-native-speech/lib/module/utils/stripMarkdown.js
+index fffc9b2..8e60a28 100644
+--- a/node_modules/@pocketpalai/react-native-speech/lib/module/utils/stripMarkdown.js
++++ b/node_modules/@pocketpalai/react-native-speech/lib/module/utils/stripMarkdown.js
+@@ -52,7 +52,8 @@ const LINK_PASSES = [
+ [/\[([^\]]*)\]\[[^\]]*\]/g, '$1']];
+ // HTML tags: drop. Kitten's preprocessor already does this but we unify
+ // so Kokoro gets it too.
+-const HTML_TAG_PASS = [/<\/?[a-zA-Z][^>]*>/g, ''];
++// Sound tags of Supertonic 3 are speech, not HTML.
++const HTML_TAG_PASS = [/<\/?(?!(?:laugh|sigh|breath)>)[a-zA-Z][^>]*>/g, ''];
+ // Emphasis delimiters must sit next to whitespace, punctuation, or a string
+ // edge. This keeps intraword underscores (snake_case, Python dunders like
+ // `__init__`) and stray asterisks in prose (`*.txt`, `C * pointer`) intact.
+diff --git a/node_modules/@pocketpalai/react-native-speech/src/utils/stripMarkdown.ts b/node_modules/@pocketpalai/react-native-speech/src/utils/stripMarkdown.ts
+index d189435..cd80cac 100644
+--- a/node_modules/@pocketpalai/react-native-speech/src/utils/stripMarkdown.ts
++++ b/node_modules/@pocketpalai/react-native-speech/src/utils/stripMarkdown.ts
+@@ -84,7 +84,8 @@ const LINK_PASSES: ReadonlyArray<readonly [RegExp, string]> = [
+ ];
+ // HTML tags: drop. Kitten's preprocessor already does this but we unify
+ // so Kokoro gets it too.
+-const HTML_TAG_PASS = [/<\/?[a-zA-Z][^>]*>/g, ''] as const;
++// Sound tags of Supertonic 3 are speech, not HTML.
++const HTML_TAG_PASS = [/<\/?(?!(?:laugh|sigh|breath)>)[a-zA-Z][^>]*>/g, ''] as const;
+ // Emphasis delimiters must sit next to whitespace, punctuation, or a string
+ // edge. This keeps intraword underscores (snake_case, Python dunders like
+ // `__init__`) and stray asterisks in prose (`*.txt`, `C * pointer`) intact.
