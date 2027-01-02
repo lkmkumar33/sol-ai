@@ -1,0 +1,22 @@
+src/services/cloudProviders/types.ts
+src/services/cloudProviders/CloudProviderManager.ts
+src/services/cloudProviders/routingPolicy.ts
+src/services/cloudProviders/__tests__/routingPolicy.test.ts
+src/components/CloudProvidersSettings/CloudProvidersSettings.tsx
+SOL_AI_GATEWAY_INTEGRATION_REPORT.md
+
+# Router connected to chat
+src/services/cloudProviders/routedEngine.ts
+src/services/cloudProviders/geminiStream.ts
+src/services/cloudProviders/chatUrl.ts
+src/services/cloudProviders/useInChat.ts
+src/services/cloudProviders/__tests__/routedEngine.test.ts
+src/services/cloudProviders/__tests__/useInChat.test.ts
+src/store/ModelStore.ts
+src/api/openai.ts
+SOL_AI_1_2_CHAT_ROUTING_REPORT.md
+
+# New app icon (with Android themed icon)
+android/app/src/{main,prod}/res/mipmap-*/ic_launcher*.png (includes new ic_launcher_bg.png)
+android/app/src/{main,prod}/res/mipmap-anydpi-v26/*.xml
+android/app/src/{main,prod}/res/drawable-*/ic_launcher_monochrome.png (replaces drawable/ic_launcher_monochrome.xml)
