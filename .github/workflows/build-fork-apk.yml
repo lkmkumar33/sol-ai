@@ -1,0 +1,86 @@
+name: Build fork APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      PLUS_STORE_GATE: 'false'
+      NODE_OPTIONS: '--max-old-space-size=4096'
+      ORG_GRADLE_PROJECT_rnllamaBuildFromSource: 'true'
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache \
+            /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/boost /usr/local/lib/android/sdk/ndk
+          sudo docker image prune --all --force
+          df -h /
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22.21.0'
+          cache: 'yarn'
+
+      # Uploads from Windows drop the executable bit.
+      - name: Restore script permissions
+        run: chmod +x android/gradlew scripts/*.sh
+
+      - name: Create local config files
+        run: node scripts/setup-fork.js
+
+      - name: Install dependencies
+        run: |
+          npm install -g yarn
+          yarn install --frozen-lockfile
+          INIT_CWD="$GITHUB_WORKSPACE" node node_modules/react-native-enriched-markdown/postinstall.mjs
+
+      - name: Select llama.rn variants
+        run: |
+          set -euo pipefail
+          VARIANTS=$(node scripts/verify-android-payload.js --print-variants)
+          echo "ORG_GRADLE_PROJECT_rnllamaVariants=$VARIANTS" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - uses: ./.github/actions/setup-hexagon-sdk
+      - uses: ./.github/actions/setup-ccache
+
+      - name: Build APK
+        working-directory: android
+        shell: bash
+        run: ./gradlew assembleProdRelease -PreactNativeArchitectures=arm64-v8a 2>&1 | tee ../build.log
+
+      - name: Show remaining disk space
+        if: always()
+        run: df -h /
+
+      - name: Check that the purchase gate is off
+        run: bash scripts/verify-plus-gate.sh android/app/build/outputs/apk/prod/release/app-prod-release.apk --ungated
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: solai-fork-apk
+          path: android/app/build/outputs/apk/prod/release/app-prod-release.apk
+          if-no-files-found: error
+
+      - name: Save the build log if anything failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
